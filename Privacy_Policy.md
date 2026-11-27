@@ -28,14 +28,16 @@ All data is written to your device's local storage using iOS file protection (`N
 
 **None — by default.**
 
-Pocket Ledger has no internet connection, no backend server, and no analytics or crash-reporting SDKs. It does not require an account to use.
+Pocket Ledger has no backend server of its own, and no analytics or crash-reporting SDKs. It does not require an account to use.
 
-The only time any data leaves your device is when **you explicitly choose to export it**:
+Data leaves your device only when **you explicitly turn on or choose** one of these:
 
-- **JSON Backup** — You can export a full backup file to any location you choose (your Files app, iCloud Drive, AirDrop, etc.). This is entirely under your control.
-- **CSV Export** — You can export a date-range report of your transactions to a spreadsheet file. Again, the destination is your choice entirely.
+- **iCloud Sync** (off by default) — When you switch it on in Settings, your books are stored in your own private iCloud database so they stay in step across your devices. The contents of each record are kept in CloudKit's encrypted fields, which only your devices can read. The developer has no access to this data. Turning sync off stops it; "Delete Data from iCloud" removes it from iCloud.
+- **Automatic Backups** (off by default) — If you turn these on and choose iCloud Drive as the location, backup files are saved to the Pocket Ledger folder in your iCloud Drive. Those files are protected by your iCloud account but are not end-to-end encrypted unless you use Advanced Data Protection. Backups saved "On This Device" never leave it.
+- **JSON Backup** — You can export a backup file to any location you choose (your Files app, iCloud Drive, AirDrop, etc.). This is entirely under your control.
+- **CSV Export** — You can export a report of your transactions to a spreadsheet file. Again, the destination is your choice entirely.
 
-Neither export is automatic, scheduled, or sent anywhere without your direct action.
+Nothing is sent anywhere unless you turn one of these on or take the action yourself.
 
 ---
 

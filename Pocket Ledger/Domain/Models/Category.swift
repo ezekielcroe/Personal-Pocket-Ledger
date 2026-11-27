@@ -1,6 +1,6 @@
 import Foundation
 
-enum CategoryType: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum CategoryType: String, Codable, CaseIterable, Identifiable, Sendable {
     case inflow
     case outflow
     var id: String { rawValue }
@@ -9,14 +9,14 @@ enum CategoryType: String, Codable, CaseIterable, Identifiable, Sendable {
 /// Categories the app creates for its own bookkeeping. Identified by this
 /// role rather than by name, so renaming one (or creating your own
 /// "Transfer" category) can't change how money is counted.
-enum CategorySystemRole: String, Codable, Sendable {
+nonisolated enum CategorySystemRole: String, Codable, Sendable {
     /// Both legs of a transfer between your own accounts.
     case transfer
     /// "The Plug" — a reconciliation adjustment.
     case reconciliationAdjustment
 }
 
-struct Category: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Category: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var name: String
     var type: CategoryType

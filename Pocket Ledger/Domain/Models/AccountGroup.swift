@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct AccountGroup: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct AccountGroup: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var name: String
     
@@ -23,7 +23,7 @@ struct AccountGroup: Identifiable, Codable, Hashable, Sendable {
 
 // MARK: - Helper Functions
 
-extension AccountGroup {
+nonisolated extension AccountGroup {
     // CONSTANT: Safety limit to prevent stack overflows
     private static let maxRecursionDepth = 5
     

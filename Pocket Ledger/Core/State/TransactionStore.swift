@@ -45,15 +45,11 @@ class TransactionStore: ObservableObject {
         transactions.filter { $0.accountID == account.id }
     }
     
-    private func transactionsFilename(for bookID: UUID) -> String {
-        "transactions_\(bookID.uuidString).json"
-    }
-    
     func loadTransactions(for book: BookMetadata) async {
         do {
             let data = try await StorageService.shared.load(
                 SavedTransactionData.self,
-                from: transactionsFilename(for: book.id)
+                from: BookFiles.transactionsFileName(for: book.id)
             )
             self.transactions   = data.transactions
             self.categories     = data.categories
@@ -91,14 +87,7 @@ class TransactionStore: ObservableObject {
             try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
             guard !Task.isCancelled else { return }
             guard let bookID = activeBook?.id else { return }
-            let data = SavedTransactionData(
-                transactions: transactions,
-                categories: categories,
-                templates: templates,
-                insightPresets: insightPresets,
-                remarkBuckets: remarkBuckets
-            )
-            try? await StorageService.shared.save(data, to: transactionsFilename(for: bookID))
+            await Self.write(savedData, bookID: bookID)
         }
     }
     
@@ -107,15 +96,32 @@ class TransactionStore: ObservableObject {
     public func saveImmediately() {
         saveTask?.cancel()
         guard let bookID = activeBook?.id else { return }
-        let data = SavedTransactionData(
-            transactions: transactions,
-            categories: categories,
-            templates: templates,
-            insightPresets: insightPresets,
-            remarkBuckets: remarkBuckets
-        )
+        let data = savedData
         Task {
-            try? await StorageService.shared.save(data, to: transactionsFilename(for: bookID))
+            await Self.write(data, bookID: bookID)
+        }
+    }
+    
+    /// Drops a debounced save that hasn't run yet. Used when the caller
+    /// writes the book itself.
+    func cancelPendingSave() {
+        saveTask?.cancel()
+    }
+    
+    private var savedData: SavedTransactionData {
+        SavedTransactionData(transactions: transactions,
+                             categories: categories,
+                             templates: templates,
+                             insightPresets: insightPresets,
+                             remarkBuckets: remarkBuckets)
+    }
+    
+    private static func write(_ data: SavedTransactionData, bookID: UUID) async {
+        do {
+            try await StorageService.shared.save(data, to: BookFiles.transactionsFileName(for: bookID))
+            CloudSyncController.shared.localDataChanged(bookID: bookID)
+        } catch {
+            print("Couldn't save transactions: \(error)")
         }
     }
     
@@ -198,37 +204,11 @@ class TransactionStore: ObservableObject {
     // MARK: - Legacy Tag Migration
     // =========================================================
     
-    /// Folds tag names from pre-remark data into remarks, then clears the
-    /// legacy IDs. Runs once per book: after migration nothing re-encodes
-    /// tags or tag IDs, so subsequent loads find nothing to migrate.
+    /// Folds tag names from pre-remark data into remarks (see LegacyTagMigration).
     func migrateLegacyTags(_ legacyTags: [LegacyTag]) {
-        let hasWork = transactions.contains { !$0.legacyTagIDs.isEmpty }
-                   || templates.contains { !$0.legacyTagIDs.isEmpty }
-        guard hasWork else { return }
-        
-        let names = Dictionary(legacyTags.map { ($0.id, $0.name) },
-                               uniquingKeysWith: { first, _ in first })
-        
-        func merged(_ remark: String, ids: [UUID]) -> String {
-            let tagNames = ids.compactMap { names[$0] }
-            guard !tagNames.isEmpty else { return remark }
-            let joined = tagNames.joined(separator: ", ")
-            return remark.isEmpty ? joined : "\(remark) (\(joined))"
+        if LegacyTagMigration.fold(legacyTags, transactions: &transactions, templates: &templates) {
+            save()
         }
-        
-        for i in transactions.indices where !transactions[i].legacyTagIDs.isEmpty {
-            transactions[i].remark = merged(transactions[i].remark,
-                                            ids: transactions[i].legacyTagIDs)
-            transactions[i].legacyTagIDs = []
-        }
-        
-        for i in templates.indices where !templates[i].legacyTagIDs.isEmpty {
-            templates[i].remark = merged(templates[i].remark,
-                                         ids: templates[i].legacyTagIDs)
-            templates[i].legacyTagIDs = []
-        }
-        
-        save()
     }
     
     

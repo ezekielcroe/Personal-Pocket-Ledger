@@ -61,10 +61,13 @@ Keep categories broad and remarks specific, and your charts stay readable at sca
 
 ### Privacy First
 
-Your data stays on your device. Pocket Ledger is offline-first and uses encrypted local storage. Your financial life is never sent to a third-party server without your explicit command.
+Your data stays on your device. Pocket Ledger is offline-first and uses encrypted local storage. Your financial life is never sent anywhere without your explicit command.
 
-- Export to **JSON** for a full backup you control.
-- Export to **CSV** for tax records or your accountant.
+- **iCloud Sync** (opt-in) keeps every book up to date across your iPhone and iPad, in your own private iCloud database, with book contents in encrypted fields.
+- **Automatic Backups** (opt-in) save dated copies of every book, daily or weekly, on the device or in iCloud Drive.
+- Export to **JSON** for a backup of one book or all of them, and restore any book from it.
+- Export to **CSV** for tax records or your accountant, filtered by period and account.
+- Save to Files or send straight from the share sheet.
 
 ---
 
@@ -84,6 +87,8 @@ The built-in User Manual (tap **Help** in Settings) covers every feature in deta
 - **Platform:** iOS 17+
 - **Language:** Swift / SwiftUI
 - **Storage:** Local JSON with `.completeFileProtection` encryption at rest
+- **Sync:** Optional, via CloudKit (`CKSyncEngine`), one record zone per book
+- **Layout:** Adapts from the iPhone Duo's outer screen to its unfolded screen and iPad, with side-by-side lists and details on wide screens
 - **No network access required**
 - **No account or subscription required**
 

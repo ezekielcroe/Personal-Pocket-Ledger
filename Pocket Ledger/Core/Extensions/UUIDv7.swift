@@ -8,7 +8,7 @@
 
 import Foundation
 
-extension UUID {
+nonisolated extension UUID {
     /// Generates a UUIDv7 (Time-ordered UUID).
     /// This is safer for databases than standard UUID() because it keeps new data together.
     static func v7() -> UUID {

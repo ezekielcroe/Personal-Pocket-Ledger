@@ -10,7 +10,7 @@ import Foundation
 
 /// Represents the lightweight header information for a specific book.
 /// This allows the app to list books without loading their full transaction history.
-struct BookMetadata: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct BookMetadata: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var name: String
     var created: Date
@@ -31,7 +31,7 @@ struct BookMetadata: Identifiable, Codable, Hashable, Sendable {
 
 /// The master record stored in 'book_index.json'.
 /// It tracks which books exist and which one was used last.
-struct BookIndex: Codable, Sendable {
+nonisolated struct BookIndex: Codable, Sendable {
     var books: [BookMetadata]
     var lastActiveBookID: UUID?
 }

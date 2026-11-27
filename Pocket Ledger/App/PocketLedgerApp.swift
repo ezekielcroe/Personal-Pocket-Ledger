@@ -14,6 +14,7 @@ extension Notification.Name {
 struct PocketLedgerApp: App {
     @StateObject private var accountStore = AccountStore()
     @StateObject private var transactionStore = TransactionStore()
+    @StateObject private var cloudSync = CloudSyncController.shared
     
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
@@ -40,6 +41,7 @@ struct PocketLedgerApp: App {
                 )
                 .environmentObject(accountStore)
                 .environmentObject(transactionStore)
+                .environmentObject(cloudSync)
                 .preferredColorScheme(selectedTheme == 0 ? nil : (selectedTheme == 1 ? .light : .dark))
                 
                 // Loading overlay — blocks interaction until book data is fully loaded.
@@ -71,7 +73,10 @@ struct PocketLedgerApp: App {
             .task {
                 transactionStore.accountStore = accountStore
                 accountStore.transactionStore = transactionStore
+                cloudSync.attach(accountStore: accountStore, transactionStore: transactionStore)
                 await accountStore.loadBookIndex(transactionStore: transactionStore)
+                await cloudSync.startIfEnabled()
+                await AutomaticBackups.runIfDue(accountStore: accountStore, transactionStore: transactionStore)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .inactive || newPhase == .background {
@@ -79,6 +84,12 @@ struct PocketLedgerApp: App {
                     // Bypass the debounce and flush any pending writes immediately.
                     accountStore.saveImmediately()
                     transactionStore.saveImmediately()
+                    cloudSync.flush()
+                    if newPhase == .background {
+                        Task { await AutomaticBackups.runIfDue(accountStore: accountStore, transactionStore: transactionStore) }
+                    }
+                } else if newPhase == .active {
+                    cloudSync.syncNow()
                 }
             }
             .onAppear {
@@ -137,6 +148,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             if let error = error {
                 print("Notification permission error: \(error.localizedDescription)")
             }
+        }
+        // iCloud sync is told about changes from other devices by push.
+        if UserDefaults.standard.bool(forKey: "iCloudSyncEnabled") {
+            application.registerForRemoteNotifications()
         }
         return true
     }

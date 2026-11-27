@@ -19,6 +19,7 @@ struct InsightsView: View {
     @State private var showingPresetPicker = false
     @State private var showingReconcile = false
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var result: InsightsResult { viewModel.result }
 
@@ -39,13 +40,31 @@ struct InsightsView: View {
                         trustCard
                     }
 
-                    flowsCard
+                    if horizontalSizeClass == .regular {
+                        // Wide screens (iPad, an unfolded iPhone Duo): the
+                        // summary and trend sit beside the breakdown instead
+                        // of stretching across the whole width.
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 16) {
+                                flowsCard
+                                trendSection
+                            }
+                            .frame(maxWidth: .infinity)
+                            VStack(spacing: 16) {
+                                breakdownSection
+                                remarkLookupSection
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        flowsCard
 
-                    trendSection
+                        trendSection
 
-                    breakdownSection
+                        breakdownSection
 
-                    remarkLookupSection
+                        remarkLookupSection
+                    }
                 }
                 .padding(.bottom, 32)
             }

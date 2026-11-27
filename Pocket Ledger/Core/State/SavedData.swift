@@ -8,7 +8,7 @@
 import Foundation
 
 // Keep your InsightPreset here
-struct InsightPreset: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct InsightPreset: Identifiable, Codable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
     var excludedAccountIDs: Set<UUID> = []
@@ -62,6 +62,21 @@ struct InsightPreset: Identifiable, Codable, Hashable, Sendable {
         case minimumAmount, maximumAmount
         case breakdownModeRaw = "breakdownMode", showsIncome
     }
+
+    /// Sets are written sorted, so the same preset always encodes to the same
+    /// bytes. iCloud sync compares encoded bytes to spot changes.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(excludedAccountIDs.sorted { $0.uuidString < $1.uuidString }, forKey: .excludedAccountIDs)
+        try container.encode(excludedCategoryIDs.sorted { $0.uuidString < $1.uuidString }, forKey: .excludedCategoryIDs)
+        try container.encode(excludeOutliers, forKey: .excludeOutliers)
+        try container.encodeIfPresent(minimumAmount, forKey: .minimumAmount)
+        try container.encodeIfPresent(maximumAmount, forKey: .maximumAmount)
+        try container.encodeIfPresent(breakdownModeRaw, forKey: .breakdownModeRaw)
+        try container.encodeIfPresent(showsIncome, forKey: .showsIncome)
+    }
 }
 
 // MARK: - Remark Bucket
@@ -70,7 +85,7 @@ struct InsightPreset: Identifiable, Codable, Hashable, Sendable {
 /// "*bean", "joe's", "#coffee"]. A transaction belongs to the bucket if its
 /// remark matches ANY term (see RemarkMatcher for the term syntax). Buckets
 /// are queries, not stamps — editing one retroactively re-groups all history.
-struct RemarkBucket: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct RemarkBucket: Identifiable, Codable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
     var terms: [String] = []
@@ -85,7 +100,7 @@ struct RemarkBucket: Identifiable, Codable, Hashable, Sendable {
 
 /// Minimal shape of the retired Tag model. Used solely to read old data
 /// files so tag names can be folded into transaction remarks on first load.
-struct LegacyTag: Codable, Sendable {
+nonisolated struct LegacyTag: Codable, Sendable {
     let id: UUID
     let name: String
     
@@ -94,14 +109,48 @@ struct LegacyTag: Codable, Sendable {
     }
 }
 
+nonisolated enum LegacyTagMigration {
+    /// Folds tag names from pre-remark data into remarks, then clears the
+    /// legacy IDs. Runs once per book: after migration nothing re-encodes
+    /// tags or tag IDs, so later loads find nothing to migrate.
+    /// Returns true if anything changed.
+    static func fold(_ legacyTags: [LegacyTag],
+                     transactions: inout [Transaction],
+                     templates: inout [TransactionTemplate]) -> Bool {
+        let hasWork = transactions.contains { !$0.legacyTagIDs.isEmpty }
+                   || templates.contains { !$0.legacyTagIDs.isEmpty }
+        guard hasWork else { return false }
+
+        let names = Dictionary(legacyTags.map { ($0.id, $0.name) },
+                               uniquingKeysWith: { first, _ in first })
+
+        func merged(_ remark: String, ids: [UUID]) -> String {
+            let tagNames = ids.compactMap { names[$0] }
+            guard !tagNames.isEmpty else { return remark }
+            let joined = tagNames.joined(separator: ", ")
+            return remark.isEmpty ? joined : "\(remark) (\(joined))"
+        }
+
+        for i in transactions.indices where !transactions[i].legacyTagIDs.isEmpty {
+            transactions[i].remark = merged(transactions[i].remark, ids: transactions[i].legacyTagIDs)
+            transactions[i].legacyTagIDs = []
+        }
+        for i in templates.indices where !templates[i].legacyTagIDs.isEmpty {
+            templates[i].remark = merged(templates[i].remark, ids: templates[i].legacyTagIDs)
+            templates[i].legacyTagIDs = []
+        }
+        return true
+    }
+}
+
 // NEW: Box for AccountStore
-struct SavedAccountData: Codable, Sendable {
+nonisolated struct SavedAccountData: Codable, Sendable {
     let accounts: [Account]
     let accountGroups: [AccountGroup]
 }
 
 // NEW: Box for TransactionStore
-struct SavedTransactionData: Codable, Sendable {
+nonisolated struct SavedTransactionData: Codable, Sendable {
     let transactions: [Transaction]
     let categories: [Category]
     let templates: [TransactionTemplate]
@@ -153,7 +202,7 @@ struct SavedTransactionData: Codable, Sendable {
 }
 
 
-struct SavedData: Codable, Sendable {
+nonisolated struct SavedData: Codable, Sendable {
     var accounts: [Account]
     var accountGroups: [AccountGroup]
     var categories: [Category]

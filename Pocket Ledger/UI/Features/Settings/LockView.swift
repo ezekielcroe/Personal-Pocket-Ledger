@@ -32,8 +32,9 @@ struct LockView: View {
             .disabled(isAuthenticating)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(UIColor.systemBackground))
-        .ignoresSafeArea()
+        // Only the backdrop runs under the bars and hinge; the Unlock
+        // button stays inside the safe area.
+        .background(Color(UIColor.systemBackground).ignoresSafeArea())
         .onAppear {
             // Small delay so the lock screen finishes animating in
             // before the Face ID sheet appears

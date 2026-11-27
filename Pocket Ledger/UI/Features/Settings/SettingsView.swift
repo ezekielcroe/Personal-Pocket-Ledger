@@ -6,11 +6,15 @@ import UIKit
 struct SettingsView: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var transactionStore: TransactionStore
+    @EnvironmentObject var cloudSync: CloudSyncController
 
     @State private var showingResetAlert = false
     @State private var showingImportPicker = false
     @State private var importError: String?
     @State private var showingImportAlert = false
+    @State private var backupToRestore: IdentifiedContents?
+    /// The page open in the detail column (see SettingsPage).
+    @State private var selectedPage: SettingsPage?
     
     // MARK: - Persistent Settings
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
@@ -23,11 +27,13 @@ struct SettingsView: View {
     let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
 
     var body: some View {
-        NavigationStack {
-            List {
+        // On a wide screen the list stays on the left and each page opens
+        // beside it; on a narrow one this collapses to a normal push.
+        NavigationSplitView {
+            List(selection: $selectedPage) {
                 // MARK: - 1. Books & Organization
                 Section(header: Text("Management")) {
-                    NavigationLink(destination: ManageBooksView()) {
+                    NavigationLink(value: SettingsPage.books) {
                         HStack {
                             Label("My Books", systemImage: "books.vertical")
                             Spacer()
@@ -35,10 +41,10 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
-                    NavigationLink(destination: ManageCategoriesView()) {
+                    NavigationLink(value: SettingsPage.categories) {
                         Label("Categories", systemImage: "folder")
                     }
-                    NavigationLink(destination: ManageBucketsView()) {
+                    NavigationLink(value: SettingsPage.buckets) {
                         Label("Remark Buckets", systemImage: "text.magnifyingglass")
                     }
                 }
@@ -82,23 +88,38 @@ struct SettingsView: View {
                                     }
                                 }
                 
-                // MARK: - 4. Privacy & Data
-                Section(header: Text("Privacy & Safety")) {
+                // MARK: - 4. Privacy
+                Section(header: Text("Privacy")) {
                     Toggle(isOn: $isAppLockEnabled) {
                         Label("Require FaceID", systemImage: "faceid")
                     }
                     .onChange(of: isAppLockEnabled) { _, enabled in
                         if enabled { requestBiometricPermission() }
                     }
+                }
+                
+                // MARK: - 5. Data
+                Section(header: Text("Data")) {
+                    NavigationLink(value: SettingsPage.iCloudSync) {
+                        LabeledContent {
+                            Text(cloudSync.isEnabled ? "On" : "Off")
+                        } label: {
+                            Label("iCloud Sync", systemImage: "icloud")
+                        }
+                    }
                     
-                    NavigationLink(destination: ExportView()) {
+                    NavigationLink(value: SettingsPage.export) {
                         Label("Export Data", systemImage: "square.and.arrow.up")
+                    }
+                    
+                    NavigationLink(value: SettingsPage.backups) {
+                        Label("Backups", systemImage: "clock.arrow.circlepath")
                     }
                     
                     Button {
                         showingImportPicker = true
                     } label: {
-                        Label("Import Backup", systemImage: "square.and.arrow.down")
+                        Label("Restore from File…", systemImage: "square.and.arrow.down")
                     }
                     
                     Button(role: .destructive) {
@@ -108,10 +129,10 @@ struct SettingsView: View {
                     }
                 }
                 
-                // MARK: - 5. About
+                // MARK: - 6. About
                 Section(header: Text("About")) {
                     // NEW: User Guide Link
-                    NavigationLink(destination: HelpView()) {
+                    NavigationLink(value: SettingsPage.userGuide) {
                         Label("User Guide", systemImage: "questionmark.circle")
                     }
                     
@@ -144,12 +165,45 @@ struct SettingsView: View {
                 handleImport(result)
             }
             
+            .sheet(item: $backupToRestore) { item in
+                RestoreBackupView(contents: item.contents) {
+                    triggerHaptic(.success)
+                }
+            }
+            
             // ALERT: Import Errors
-            .alert("Import Failed", isPresented: $showingImportAlert) {
+            .alert("Couldn't Open Backup", isPresented: $showingImportAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(importError ?? "Unknown error")
             }
+        } detail: {
+            if let selectedPage {
+                if selectedPage == .userGuide {
+                    HelpView() // Brings its own navigation stack.
+                } else {
+                    NavigationStack {
+                        page(selectedPage)
+                    }
+                    .id(selectedPage)
+                }
+            } else {
+                ContentUnavailableView("Settings", systemImage: "gearshape",
+                                       description: Text("Choose a setting from the list."))
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private func page(_ page: SettingsPage) -> some View {
+        switch page {
+        case .books:      ManageBooksView()
+        case .categories: ManageCategoriesView()
+        case .buckets:    ManageBucketsView()
+        case .iCloudSync: CloudSyncSettingsView()
+        case .export:     ExportView()
+        case .backups:    BackupsView()
+        case .userGuide:  HelpView()
         }
     }
     
@@ -162,7 +216,7 @@ struct SettingsView: View {
         generator.notificationOccurred(type)
     }
 
-    /// Processes the result of a JSON backup import.
+    /// Reads the picked backup file, then shows the restore options.
     private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
@@ -170,28 +224,9 @@ struct SettingsView: View {
             Task {
                 do {
                     let data = try await StorageService.shared.readSecureData(from: url)
-                    let decoder = JSONDecoder()
-                    decoder.dateDecodingStrategy = .iso8601
-                    let backup = try decoder.decode(SavedData.self, from: data)
-                    
-                    // Restore into the active book
-                    accountStore.accounts      = backup.accounts
-                    accountStore.accountGroups = backup.accountGroups
-                    transactionStore.transactions = backup.transactions
-                    transactionStore.categories   = backup.categories
-                    transactionStore.templates    = backup.templates
-                    transactionStore.remarkBuckets = backup.remarkBuckets
-                    
-                    // Fold tags from pre-remark backups into remarks
-                    transactionStore.migrateLegacyTags(backup.legacyTags)
-                    transactionStore.assignSystemRoles()
-                    
-                    accountStore.recomputeBalances(using: transactionStore.transactions)
-                    accountStore.save()
-                    transactionStore.save()
-                    triggerHaptic(.success)
+                    backupToRestore = IdentifiedContents(contents: try BackupCoding.decode(data))
                 } catch {
-                    importError = "Could not restore backup. Please ensure the file is a valid Pocket Ledger JSON file."
+                    importError = "This file isn't a Pocket Ledger backup, or it's damaged."
                     showingImportAlert = true
                     triggerHaptic(.error)
                 }
@@ -217,4 +252,9 @@ struct SettingsView: View {
             isAppLockEnabled = false
         }
     }
+}
+
+/// Pages reachable from the More tab.
+enum SettingsPage: Hashable {
+    case books, categories, buckets, iCloudSync, export, backups, userGuide
 }

@@ -63,6 +63,16 @@
 		FEC7034C2F3B07F500B6BC19 /* FinancialCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC7034A2F3B07F500B6BC19 /* FinancialCalculator.swift */; };
 		FEC7034E2F3B093900B6BC19 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC7034D2F3B093900B6BC19 /* NotificationManager.swift */; };
 		FEC7035A2F3B634E00B6BC19 /* AnalyticsTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC703592F3B634E00B6BC19 /* AnalyticsTypes.swift */; };
+		AA98FE28F638A0C08FDA93BD /* BookFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA71BF3FE8F6E1F9E2F483EF /* BookFiles.swift */; };
+		AAA999B45DE3E1F31EDD2DB4 /* SyncRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA08B306DDDB6A2B6190F04 /* SyncRecords.swift */; };
+		AA0C42FAEBE2084CE8241275 /* CloudSyncEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAED19DE780DBE94AA2845EC /* CloudSyncEngine.swift */; };
+		AA19605AF5984EDEC0F46C91 /* CloudSyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA3C9F621E47D13A258EF574 /* CloudSyncController.swift */; };
+		AA1911A16C2EAC588D7535EB /* CSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA77CEC0D66985D200CF63E3 /* CSVExporter.swift */; };
+		AA805DFDD6EF19EA70A08BC1 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C66B46500E923724C240 /* BackupService.swift */; };
+		AAFBCCB37D34FCBB3C12FB9F /* ExportFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB1AEAD48140019894A5207 /* ExportFile.swift */; };
+		AABA3AE3D20D28C948FFDB9B /* RestoreBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF9D3B3378D348581EB0D7D /* RestoreBackupView.swift */; };
+		AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7F9F46D026E09525B0ADAA /* BackupsView.swift */; };
+		AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -134,6 +144,16 @@
 		FEC7034A2F3B07F500B6BC19 /* FinancialCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinancialCalculator.swift; sourceTree = "<group>"; };
 		FEC7034D2F3B093900B6BC19 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		FEC703592F3B634E00B6BC19 /* AnalyticsTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsTypes.swift; sourceTree = "<group>"; };
+		AA71BF3FE8F6E1F9E2F483EF /* BookFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookFiles.swift; sourceTree = "<group>"; };
+		AAA08B306DDDB6A2B6190F04 /* SyncRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRecords.swift; sourceTree = "<group>"; };
+		AAED19DE780DBE94AA2845EC /* CloudSyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncEngine.swift; sourceTree = "<group>"; };
+		AA3C9F621E47D13A258EF574 /* CloudSyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncController.swift; sourceTree = "<group>"; };
+		AA77CEC0D66985D200CF63E3 /* CSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVExporter.swift; sourceTree = "<group>"; };
+		AAD7C66B46500E923724C240 /* BackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupService.swift; sourceTree = "<group>"; };
+		AAB1AEAD48140019894A5207 /* ExportFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportFile.swift; sourceTree = "<group>"; };
+		AAF9D3B3378D348581EB0D7D /* RestoreBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreBackupView.swift; sourceTree = "<group>"; };
+		AA7F9F46D026E09525B0ADAA /* BackupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupsView.swift; sourceTree = "<group>"; };
+		AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -205,6 +225,7 @@
 				FEC7034B2F3B07F500B6BC19 /* Services */,
 				FEC703392F3B07F500B6BC19 /* Extensions */,
 				FEC703442F3B07F500B6BC19 /* State */,
+				AA270026708250C7E142A525 /* Sync */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -234,6 +255,7 @@
 				FEC702D82F3B07EC00B6BC19 /* AccountStatusBadge.swift */,
 				FEC702D92F3B07EC00B6BC19 /* SelectionView.swift */,
 				FE9D1FC23098D06D00ABBAE2 /* StandardFormToolbar.swift */,
+				AAB1AEAD48140019894A5207 /* ExportFile.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -283,6 +305,9 @@
 				FEC702F32F3B07EC00B6BC19 /* LockView.swift */,
 				FEC702F42F3B07EC00B6BC19 /* ManageBooksView.swift */,
 				FEC702F52F3B07EC00B6BC19 /* SettingsView.swift */,
+				AAF9D3B3378D348581EB0D7D /* RestoreBackupView.swift */,
+				AA7F9F46D026E09525B0ADAA /* BackupsView.swift */,
+				AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -371,6 +396,8 @@
 				FEC703372F3B07F500B6BC19 /* StorageService.swift */,
 				FE225B733098D61100348874 /* InsightsEngine.swift */,
 				FE225B913098DB1100348874 /* RemarkMatcher.swift */,
+				AA77CEC0D66985D200CF63E3 /* CSVExporter.swift */,
+				AAD7C66B46500E923724C240 /* BackupService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -385,6 +412,17 @@
 				FEC7029D2F3AFEE500B6BC19 /* UI */,
 			);
 			path = "Pocket Ledger";
+			sourceTree = "<group>";
+		};
+		AA270026708250C7E142A525 /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				AA71BF3FE8F6E1F9E2F483EF /* BookFiles.swift */,
+				AAA08B306DDDB6A2B6190F04 /* SyncRecords.swift */,
+				AAED19DE780DBE94AA2845EC /* CloudSyncEngine.swift */,
+				AA3C9F621E47D13A258EF574 /* CloudSyncController.swift */,
+			);
+			path = Sync;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -550,6 +588,16 @@
 				FEC703332F3B07F100B6BC19 /* TransactionTemplate.swift in Sources */,
 				FEC702942F3AF99500B6BC19 /* PocketLedgerApp.swift in Sources */,
 				FEC702952F3AF99500B6BC19 /* ContentView.swift in Sources */,
+				AA98FE28F638A0C08FDA93BD /* BookFiles.swift in Sources */,
+				AAA999B45DE3E1F31EDD2DB4 /* SyncRecords.swift in Sources */,
+				AA0C42FAEBE2084CE8241275 /* CloudSyncEngine.swift in Sources */,
+				AA19605AF5984EDEC0F46C91 /* CloudSyncController.swift in Sources */,
+				AA1911A16C2EAC588D7535EB /* CSVExporter.swift in Sources */,
+				AA805DFDD6EF19EA70A08BC1 /* BackupService.swift in Sources */,
+				AAFBCCB37D34FCBB3C12FB9F /* ExportFile.swift in Sources */,
+				AABA3AE3D20D28C948FFDB9B /* RestoreBackupView.swift in Sources */,
+				AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */,
+				AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -700,12 +748,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
+				CODE_SIGN_ENTITLEMENTS = "Pocket Ledger/Pocket Ledger.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9Y77PNP57U;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = "Pocket-Ledger-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -720,7 +769,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "GeekyZeke.Pocket-Ledger";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -739,12 +788,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
+				CODE_SIGN_ENTITLEMENTS = "Pocket Ledger/Pocket Ledger.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9Y77PNP57U;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "";
+				INFOPLIST_FILE = "Pocket-Ledger-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -759,7 +809,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "GeekyZeke.Pocket-Ledger";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

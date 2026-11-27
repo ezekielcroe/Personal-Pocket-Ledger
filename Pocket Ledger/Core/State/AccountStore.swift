@@ -41,7 +41,7 @@ class AccountStore: ObservableObject {
     
     func loadBookIndex(transactionStore: TransactionStore) async {
         do {
-            let index = try await StorageService.shared.load(BookIndex.self, from: "book_index.json")
+            let index = try await StorageService.shared.load(BookIndex.self, from: BookFiles.indexFileName)
             availableBooks = index.books
             
             let bookToLoad: BookMetadata
@@ -85,22 +85,25 @@ class AccountStore: ObservableObject {
     // =========================================================
 
     func createBook(name: String, transactionStore: TransactionStore) {
-        save()
-        transactionStore.save()
+        // Write the open book now: a debounced save would fire after the
+        // switch and write to the new book instead.
+        saveImmediately()
+        transactionStore.saveImmediately()
         
         let newBook = BookMetadata(name: name)
         availableBooks.append(newBook)
         
         Task {
             await loadBookData(newBook, transactionStore: transactionStore)
+            CloudSyncController.shared.localDataChanged(bookID: newBook.id)
         }
     }
     
     func switchToBook(_ book: BookMetadata, transactionStore: TransactionStore) async {
         guard book.id != activeBook?.id else { return }
         
-        save()
-        transactionStore.save()
+        saveImmediately()
+        transactionStore.saveImmediately()
         
         await loadBookData(book, transactionStore: transactionStore)
     }
@@ -114,7 +117,7 @@ class AccountStore: ObservableObject {
             activeBook?.name = newName
         }
         
-        saveBookIndex()
+        saveBookIndex(syncing: book.id)
     }
     
     func deleteBook(_ book: BookMetadata, transactionStore: TransactionStore) {
@@ -122,10 +125,10 @@ class AccountStore: ObservableObject {
         
         availableBooks.removeAll { $0.id == book.id }
         saveBookIndex()
+        CloudSyncController.shared.bookDeleted(book.id)
         
         Task {
-            try? await StorageService.shared.delete(filename: accountsFilename(for: book.id))
-            try? await StorageService.shared.delete(filename: transactionsFilename(for: book.id))
+            await BookFiles.delete(bookID: book.id)
         }
     }
     
@@ -142,21 +145,21 @@ class AccountStore: ObservableObject {
     // MARK: - Book Persistence (Private)
     // =========================================================
     
-    private func accountsFilename(for bookID: UUID) -> String {
-        "accounts_\(bookID.uuidString).json"
+    private var bookIndex: BookIndex {
+        BookIndex(books: availableBooks, lastActiveBookID: activeBook?.id)
     }
     
-    func transactionsFilename(for bookID: UUID) -> String {
-        "transactions_\(bookID.uuidString).json"
-    }
-    
-    private func saveBookIndex() {
-        let index = BookIndex(
-            books: availableBooks,
-            lastActiveBookID: activeBook?.id
-        )
+    /// Writes the book list. Pass `syncing` when a book's synced details
+    /// (its name) changed, so iCloud picks it up.
+    private func saveBookIndex(syncing bookID: UUID? = nil) {
+        let index = bookIndex
         Task {
-            try? await StorageService.shared.save(index, to: "book_index.json")
+            do {
+                try await BookFiles.saveIndex(index)
+                if let bookID { CloudSyncController.shared.localDataChanged(bookID: bookID) }
+            } catch {
+                print("Couldn't save the book list: \(error)")
+            }
         }
     }
     
@@ -186,7 +189,7 @@ class AccountStore: ObservableObject {
         do {
             let data = try await StorageService.shared.load(
                 SavedAccountData.self,
-                from: accountsFilename(for: book.id)
+                from: BookFiles.accountsFileName(for: book.id)
             )
             self.accounts = data.accounts
             self.accountGroups = data.accountGroups
@@ -196,30 +199,6 @@ class AccountStore: ObservableObject {
         }
         // Balance recompute intentionally deferred: happens after transactions load.
     }
-    
-    func restoreFromBackup(url: URL, transactionStore: TransactionStore) async throws {
-        let data = try await StorageService.shared.readSecureData(from: url)
-        
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let backup = try decoder.decode(SavedData.self, from: data)
-        
-        accounts      = backup.accounts
-        accountGroups = backup.accountGroups
-        transactionStore.transactions = backup.transactions
-        transactionStore.categories   = backup.categories
-        transactionStore.templates    = backup.templates
-        transactionStore.remarkBuckets = backup.remarkBuckets
-        
-        // Fold tags from pre-remark backups into remarks
-        transactionStore.migrateLegacyTags(backup.legacyTags)
-        transactionStore.assignSystemRoles()
-        
-        recomputeBalances(using: transactionStore.transactions)
-        save()
-        transactionStore.save()
-    }
-    
     
     // =========================================================
     // MARK: - Account Persistence (Public)
@@ -235,7 +214,7 @@ class AccountStore: ObservableObject {
             guard !Task.isCancelled else { return }
             guard let bookID = activeBook?.id else { return }
             let data = SavedAccountData(accounts: accounts, accountGroups: accountGroups)
-            try? await StorageService.shared.save(data, to: accountsFilename(for: bookID))
+            await Self.write(data, bookID: bookID)
         }
     }
     
@@ -246,7 +225,16 @@ class AccountStore: ObservableObject {
         guard let bookID = activeBook?.id else { return }
         let data = SavedAccountData(accounts: accounts, accountGroups: accountGroups)
         Task {
-            try? await StorageService.shared.save(data, to: accountsFilename(for: bookID))
+            await Self.write(data, bookID: bookID)
+        }
+    }
+    
+    private static func write(_ data: SavedAccountData, bookID: UUID) async {
+        do {
+            try await StorageService.shared.save(data, to: BookFiles.accountsFileName(for: bookID))
+            CloudSyncController.shared.localDataChanged(bookID: bookID)
+        } catch {
+            print("Couldn't save accounts: \(error)")
         }
     }
     
@@ -493,7 +481,11 @@ class AccountStore: ObservableObject {
     // MARK: - Default Data
     // =========================================================
 
-    @MainActor
+    /// Names of the sample accounts a new book starts with.
+    nonisolated static let sampleAccountNames: Set<String> = [
+        "Main Checking", "Daily Driver Card", "Laptop Fund", "Student Loan"
+    ]
+
     func initializeDefaultsIfNeeded() {
         guard accounts.isEmpty else { return }
         
@@ -501,6 +493,192 @@ class AccountStore: ObservableObject {
         addAccount(name: "Daily Driver Card", initialAmount: 0.00, isCredit: true, targetAmount: 2000.00)
         addAccount(name: "Laptop Fund", initialAmount: 450.00, isCredit: false, targetAmount: 2000.00)
         addAccount(name: "Student Loan", initialAmount: 15000.00, isCredit: true, targetAmount: 0.00)
+    }
+}
+
+
+// =========================================================
+// MARK: - Whole-Book Access (iCloud sync, backup, restore)
+// =========================================================
+
+extension AccountStore {
+
+    /// The open book as it is in memory, including unsaved edits.
+    func snapshotOfActiveBook(transactionStore: TransactionStore) -> BookSnapshot {
+        var snapshot = BookSnapshot(book: activeBook ?? BookMetadata(name: ""))
+        snapshot.accounts = accounts
+        snapshot.accountGroups = accountGroups
+        snapshot.transactions = transactionStore.transactions
+        snapshot.categories = transactionStore.categories
+        snapshot.templates = transactionStore.templates
+        snapshot.insightPresets = transactionStore.insightPresets
+        snapshot.remarkBuckets = transactionStore.remarkBuckets
+        return snapshot
+    }
+
+    /// Swaps the open book's contents for `snapshot`, without writing to disk.
+    func replaceActiveBookContents(with snapshot: BookSnapshot, transactionStore: TransactionStore) {
+        if accounts != snapshot.accounts { accounts = snapshot.accounts }
+        if accountGroups != snapshot.accountGroups { accountGroups = snapshot.accountGroups }
+        if transactionStore.transactions != snapshot.transactions { transactionStore.transactions = snapshot.transactions }
+        if transactionStore.categories != snapshot.categories { transactionStore.categories = snapshot.categories }
+        if transactionStore.insightPresets != snapshot.insightPresets { transactionStore.insightPresets = snapshot.insightPresets }
+        if transactionStore.remarkBuckets != snapshot.remarkBuckets { transactionStore.remarkBuckets = snapshot.remarkBuckets }
+        if transactionStore.templates != snapshot.templates {
+            transactionStore.templates = snapshot.templates
+            NotificationManager.shared.updateReminders(for: snapshot.templates, bookID: snapshot.book.id)
+        }
+        if let active = activeBook, active.name != snapshot.book.name || active.created != snapshot.book.created {
+            activeBook?.name = snapshot.book.name
+            activeBook?.created = snapshot.book.created
+            if let index = availableBooks.firstIndex(where: { $0.id == active.id }) {
+                availableBooks[index].name = snapshot.book.name
+                availableBooks[index].created = snapshot.book.created
+            }
+            saveBookIndex()
+        }
+        recomputeBalances(using: transactionStore.transactions)
+    }
+
+    /// Writes the open book's files now and waits for the write. Returns
+    /// false if it failed.
+    func persistActiveBook(transactionStore: TransactionStore) async -> Bool {
+        guard let book = activeBook else { return false }
+        // Any debounced save would only write the same data again.
+        saveTask?.cancel()
+        transactionStore.cancelPendingSave()
+        do {
+            try await BookFiles.save(snapshotOfActiveBook(transactionStore: transactionStore))
+            // Unsaved local edits were written too; sync compares and sends them.
+            CloudSyncController.shared.localDataChanged(bookID: book.id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// The local book that incoming changes belong to, added to the book
+    /// list first if this device hasn't seen it yet.
+    func bookForIncomingChanges(bookID: UUID, changes: [RemoteChange]) async throws -> BookMetadata {
+        if let existing = availableBooks.first(where: { $0.id == bookID }) {
+            return existing
+        }
+        var book = BookMetadata(id: bookID, name: "Book from iCloud")
+        // Name it straight away if its details came in the same batch.
+        var named = BookSnapshot(book: book)
+        named.apply(changes.filter {
+            if case .upsert(.book, _) = $0 { return true }
+            return false
+        })
+        book = named.book
+        availableBooks.append(book)
+        try await BookFiles.saveIndex(bookIndex)
+        return book
+    }
+
+    /// Updates a closed book's name and creation date from iCloud.
+    func updateBookInfo(_ book: BookMetadata) async throws {
+        guard let index = availableBooks.firstIndex(where: { $0.id == book.id }) else { return }
+        availableBooks[index].name = book.name
+        availableBooks[index].created = book.created
+        try await BookFiles.saveIndex(bookIndex)
+    }
+
+    /// Removes a book from this device only (it was deleted on another
+    /// device, or is an unused starter book). If it's open, another book
+    /// opens first.
+    func removeBookLocally(_ bookID: UUID, transactionStore: TransactionStore) async {
+        guard availableBooks.contains(where: { $0.id == bookID }) else { return }
+        if activeBook?.id == bookID {
+            if let other = availableBooks.first(where: { $0.id != bookID }) {
+                await loadBookData(other, transactionStore: transactionStore)
+            } else {
+                availableBooks.removeAll { $0.id == bookID }
+                await createDefaultBook(transactionStore: transactionStore)
+                await BookFiles.delete(bookID: bookID)
+                return
+            }
+        }
+        availableBooks.removeAll { $0.id == bookID }
+        try? await BookFiles.saveIndex(bookIndex)
+        await BookFiles.delete(bookID: bookID)
+    }
+}
+
+
+// =========================================================
+// MARK: - Backup & Restore
+// =========================================================
+
+/// Where a book from a backup file goes.
+enum RestoreDestination: Hashable {
+    case skip
+    case newBook
+    /// Overwrites the contents of this local book.
+    case replace(UUID)
+}
+
+extension AccountStore {
+
+    /// A backup of the open book, or of every book. The open book is taken
+    /// from memory so unsaved edits are included.
+    func makeBackupArchive(transactionStore: TransactionStore, allBooks: Bool) async throws -> BackupArchive {
+        let active = snapshotOfActiveBook(transactionStore: transactionStore)
+        var books = [ArchivedBook(book: active.book, data: active.savedData)]
+        if allBooks {
+            for book in availableBooks where book.id != active.book.id {
+                let snapshot = try await BookFiles.load(book)
+                books.append(ArchivedBook(book: book, data: snapshot.savedData))
+            }
+        }
+        return BackupArchive(exportedAt: Date(), books: books)
+    }
+
+    func restore(_ archived: ArchivedBook, to destination: RestoreDestination,
+                 transactionStore: TransactionStore) async throws {
+        switch destination {
+        case .skip:
+            return
+
+        case .replace(let bookID):
+            guard let target = availableBooks.first(where: { $0.id == bookID }) else {
+                throw RestoreError.bookMissing
+            }
+            // The local book keeps its identity and name; only its contents change.
+            let snapshot = BookSnapshot(book: target, data: archived.data)
+            if bookID == activeBook?.id {
+                replaceActiveBookContents(with: snapshot, transactionStore: transactionStore)
+                transactionStore.assignSystemRoles()
+                guard await persistActiveBook(transactionStore: transactionStore) else {
+                    throw RestoreError.writeFailed
+                }
+            } else {
+                try await BookFiles.save(snapshot)
+                CloudSyncController.shared.localDataChanged(bookID: bookID)
+            }
+
+        case .newBook:
+            let idInUse = availableBooks.contains { $0.id == archived.book.id }
+            let nameInUse = availableBooks.contains { $0.name == archived.book.name }
+            let book = BookMetadata(id: idInUse ? UUID() : archived.book.id,
+                                    name: nameInUse ? "\(archived.book.name) (Restored)" : archived.book.name,
+                                    created: archived.book.created)
+            try await BookFiles.save(BookSnapshot(book: book, data: archived.data))
+            availableBooks.append(book)
+            try await BookFiles.saveIndex(bookIndex)
+            CloudSyncController.shared.localDataChanged(bookID: book.id)
+        }
+    }
+
+    enum RestoreError: LocalizedError {
+        case bookMissing, writeFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .bookMissing: return "The book to replace no longer exists."
+            case .writeFailed: return "The restored book couldn't be saved. Check that your device has free space."
+            }
+        }
     }
 }
 

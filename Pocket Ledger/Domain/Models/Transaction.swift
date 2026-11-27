@@ -1,13 +1,13 @@
 import Foundation
 
-enum TransactionType: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum TransactionType: String, Codable, CaseIterable, Identifiable, Sendable {
     case inflow
     case outflow
     case transfer
     var id: String { rawValue }
 }
 
-struct Transaction: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Transaction: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var linkedTransactionID: UUID?
     var type: TransactionType

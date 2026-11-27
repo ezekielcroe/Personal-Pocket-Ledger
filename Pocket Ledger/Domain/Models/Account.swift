@@ -7,7 +7,7 @@ import Foundation
 /// - **Goal** (isCredit: false, targetAmount: set): Savings goals with target dates
 /// - **Limit** (isCredit: true, targetAmount: set): Spending envelopes with monthly limits
 /// - **Debt** (isCredit: true, targetAmount: nil or 0): Loans, installments with payoff goals
-struct Account: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     /// Unique identifier for the account.
     let id: UUID
     /// Human-readable name for the account.
@@ -88,14 +88,14 @@ struct Account: Identifiable, Codable, Hashable, Sendable {
 
 // MARK: - Supporting Enums
 
-enum AccountType: String, Codable, Sendable {
+nonisolated enum AccountType: String, Codable, Sendable {
     case debit  = "Debit"
     case goal   = "Goal"
     case limit  = "Limit"
     case debt   = "Debt"
 }
 
-enum PaymentFrequency: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum PaymentFrequency: String, Codable, CaseIterable, Identifiable, Sendable {
     case weekly     = "Weekly"
     case biweekly   = "Bi-weekly"
     case monthly    = "Monthly"

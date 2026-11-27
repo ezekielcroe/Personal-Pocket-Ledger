@@ -1,265 +1,305 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - CSV Document
-struct CSVDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.commaSeparatedText] }
-
-    var text: String
-
-    init(text: String) {
-        self.text = text
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        self.text = ""
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let data = Data(text.utf8)
-        return FileWrapper(regularFileWithContents: data)
-    }
-}
-
-// MARK: - JSON Document
-struct JSONBackupDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    
-    var savedData: SavedData
-    
-    init(data: SavedData) {
-        self.savedData = data
-    }
-    
-    init(configuration: ReadConfiguration) throws {
-        let data = configuration.file.regularFileContents ?? Data()
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        self.savedData = try JSONDecoder().decode(SavedData.self, from: data)
-    }
-    
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .prettyPrinted
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(savedData)
-        return FileWrapper(regularFileWithContents: data)
-    }
-}
-
-// MARK: - Export View
 struct ExportView: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var transactionStore: TransactionStore
-    @Environment(\.dismiss) var dismiss
-    
-    // UI State
-    @State private var exportFormat: ExportFormat = .csv
-    
-    // CSV State
-    @State private var startDate: Date = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
-    @State private var endDate: Date = Date()
-    
-    // Exporter Triggers
-    @State private var showCSVExporter = false
-    @State private var showJSONExporter = false
-    
-    // Alert State
-    @State private var showErrorAlert = false
-    @State private var errorMessage = ""
-    
-    // Documents
-    @State private var csvDocument = CSVDocument(text: "")
-    @State private var jsonDocument = JSONBackupDocument(data: SavedData(
-        accounts: [],
-        accountGroups: [],
-        categories: [],
-        transactions: [],
-        templates: [],
-        insightPresets: []
-    ))
 
-    enum ExportFormat: String, CaseIterable, Identifiable {
-        case csv = "CSV Report"
-        case json = "JSON Backup"
-        var id: String { self.rawValue }
+    enum Kind: String, CaseIterable, Identifiable {
+        case csv = "Spreadsheet"
+        case backup = "Backup"
+        var id: String { rawValue }
     }
+
+    enum Period: String, CaseIterable, Identifiable {
+        case thisMonth = "This Month"
+        case lastMonth = "Last Month"
+        case lastThreeMonths = "Last 3 Months"
+        case thisYear = "This Year"
+        case lastYear = "Last Year"
+        case allTime = "All Time"
+        case custom = "Custom"
+        var id: String { rawValue }
+    }
+
+    @State private var kind: Kind = .csv
+
+    // Spreadsheet options
+    @State private var period: Period = .thisMonth
+    @State private var customStart = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
+    @State private var customEnd = Date()
+    @State private var selectedAccountIDs: Set<UUID>? = nil
+    @State private var includesTransfers = true
+    @State private var includesAdjustments = true
+
+    // Backup options
+    @State private var backsUpAllBooks = true
+
+    // Output
+    @State private var fileToSave: ExportFile?
+    @State private var shareItem: ShareItem?
+    @State private var errorMessage: String?
+    @State private var isPreparing = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Format", selection: $exportFormat) {
-                        ForEach(ExportFormat.allCases) { format in
-                            Text(format.rawValue).tag(format)
-                        }
-                    }
-                    .pickerStyle(SegmentedPickerStyle())
+        Form {
+            Section {
+                Picker("Export", selection: $kind) {
+                    ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
                 }
-                
-                if exportFormat == .csv {
-                    Section(header: Text("Date Range"), footer: Text("Exports visible transactions only.")) {
-                        DatePicker("Start Date", selection: $startDate, displayedComponents: [.date])
-                        DatePicker("End Date", selection: $endDate, displayedComponents: [.date])
-                    }
-                } else {
-                    Section(header: Text("Backup Summary"), footer: Text("Creates a full backup file of all accounts, transactions, templates, and settings.")) {
-                        summaryRow(label: "Transactions", value: "\(transactionStore.transactions.count)")
-                        summaryRow(label: "Accounts", value: "\(accountStore.accounts.count)")
-                        summaryRow(label: "Templates", value: "\(transactionStore.templates.count)")
-                        summaryRow(label: "Categories", value: "\(transactionStore.categories.count)")
-                    }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
+            switch kind {
+            case .csv: csvSections
+            case .backup: backupSections
+            }
+
+            Section {
+                Button {
+                    Task { await prepare(forSharing: false) }
+                } label: {
+                    Label("Save to Files", systemImage: "folder")
                 }
-                
+                Button {
+                    Task { await prepare(forSharing: true) }
+                } label: {
+                    Label("Share…", systemImage: "square.and.arrow.up")
+                }
+            }
+            .disabled(isPreparing || !canExport)
+
+            if kind == .backup {
                 Section {
-                    Button {
-                        if exportFormat == .csv {
-                            prepareAndExportCSV()
-                        } else {
-                            prepareAndExportJSON()
-                        }
+                    NavigationLink {
+                        BackupsView()
                     } label: {
-                        HStack {
-                            Spacer()
-                            Text(exportFormat == .csv ? "Export CSV" : "Export Backup")
-                                .fontWeight(.semibold)
-                            Spacer()
-                        }
+                        Label("Automatic Backups", systemImage: "clock.arrow.circlepath")
                     }
-                    .disabled(exportFormat == .csv && endDate < startDate)
                 }
             }
-            .navigationTitle("Export Data")
-            // MARK: - Exporters
-            .background {
-                EmptyView()
-                    .fileExporter(
-                        isPresented: $showCSVExporter,
-                        document: csvDocument,
-                        contentType: .commaSeparatedText,
-                        defaultFilename: defaultCSVName()
-                    ) { result in
-                        handleResult(result)
-                    }
+        }
+        .navigationTitle("Export Data")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileExporter(isPresented: Binding(get: { fileToSave != nil }, set: { if !$0 { fileToSave = nil } }),
+                      document: fileToSave,
+                      contentType: fileToSave?.contentType ?? .json,
+                      defaultFilename: fileToSave?.fileName) { result in
+            if case .failure(let error) = result {
+                errorMessage = error.localizedDescription
             }
-            .background {
-                EmptyView()
-                    .fileExporter(
-                        isPresented: $showJSONExporter,
-                        document: jsonDocument,
-                        contentType: .json,
-                        defaultFilename: defaultJSONName()
-                    ) { result in
-                        handleResult(result)
-                    }
+            fileToSave = nil
+        }
+        .sheet(item: $shareItem) { item in
+            ShareSheet(url: item.url)
+                .presentationDetents([.medium, .large])
+        }
+        .alert("Couldn't Export", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    // MARK: - Spreadsheet
+
+    @ViewBuilder
+    private var csvSections: some View {
+        Section("Period") {
+            Picker("Period", selection: $period) {
+                ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
             }
-            .alert("Export Failed", isPresented: $showErrorAlert) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(errorMessage)
+            if period == .custom {
+                DatePicker("From", selection: $customStart, displayedComponents: .date)
+                DatePicker("To", selection: $customEnd, in: customStart..., displayedComponents: .date)
+            }
+        }
+
+        Section {
+            NavigationLink {
+                AccountMultiPicker(accounts: accountStore.accounts, selection: $selectedAccountIDs)
+            } label: {
+                LabeledContent("Accounts", value: accountSummary)
+            }
+            Toggle("Transfers", isOn: $includesTransfers)
+            Toggle("Reconciliation Adjustments", isOn: $includesAdjustments)
+        } header: {
+            Text("Include")
+        } footer: {
+            Text(csvFooter)
+        }
+    }
+
+    private var csvOptions: CSVExportOptions {
+        let (start, end) = dateRange
+        return CSVExportOptions(startDate: start, endDate: end,
+                                accountIDs: selectedAccountIDs,
+                                includesTransfers: includesTransfers,
+                                includesAdjustments: includesAdjustments)
+    }
+
+    private var exporter: CSVExporter {
+        CSVExporter(accounts: accountStore.accounts, categories: transactionStore.categories)
+    }
+
+    private var selectedTransactionCount: Int {
+        exporter.transactions(from: transactionStore.transactions, options: csvOptions).count
+    }
+
+    private var csvFooter: String {
+        let count = selectedTransactionCount
+        let rows = count == 1 ? "1 transaction" : "\(count) transactions"
+        return "\(rows) from \(accountStore.activeBook?.name ?? "this book"). Opens in Numbers, Excel and Google Sheets."
+    }
+
+    private var accountSummary: String {
+        guard let selected = selectedAccountIDs else { return "All" }
+        return "\(selected.count) of \(accountStore.accounts.count)"
+    }
+
+    /// First and last day of the chosen period.
+    private var dateRange: (Date, Date) {
+        let calendar = Calendar.current
+        let now = Date()
+        func start(of component: Calendar.Component, offset: Int) -> Date {
+            let base = calendar.dateInterval(of: component, for: now)?.start ?? now
+            return calendar.date(byAdding: component, value: offset, to: base) ?? base
+        }
+        func dayBefore(_ date: Date) -> Date {
+            calendar.date(byAdding: .day, value: -1, to: date) ?? date
+        }
+
+        switch period {
+        case .thisMonth:       return (start(of: .month, offset: 0), now)
+        case .lastMonth:       return (start(of: .month, offset: -1), dayBefore(start(of: .month, offset: 0)))
+        case .lastThreeMonths: return (start(of: .month, offset: -2), now)
+        case .thisYear:        return (start(of: .year, offset: 0), now)
+        case .lastYear:        return (start(of: .year, offset: -1), dayBefore(start(of: .year, offset: 0)))
+        case .allTime:
+            let first = transactionStore.transactions.map(\.date).min() ?? now
+            let last = transactionStore.transactions.map(\.date).max() ?? now
+            return (first, max(last, now))
+        case .custom:          return (customStart, max(customEnd, customStart))
+        }
+    }
+
+    // MARK: - Backup
+
+    @ViewBuilder
+    private var backupSections: some View {
+        Section {
+            Picker("Books", selection: $backsUpAllBooks) {
+                Text("All Books (\(accountStore.availableBooks.count))").tag(true)
+                Text(accountStore.activeBook?.name ?? "This Book").tag(false)
+            }
+        } footer: {
+            Text("A backup holds everything needed to restore: accounts, groups, transactions, categories, templates, buckets and saved filters.")
+        }
+
+        if !backsUpAllBooks {
+            Section("This Book") {
+                LabeledContent("Transactions", value: "\(transactionStore.transactions.count)")
+                LabeledContent("Accounts", value: "\(accountStore.accounts.count)")
+                LabeledContent("Templates", value: "\(transactionStore.templates.count)")
+                LabeledContent("Categories", value: "\(transactionStore.categories.count)")
             }
         }
     }
-    
-    // MARK: - UI Helpers
-    
-    private func summaryRow(label: String, value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value).foregroundColor(.secondary)
-        }
+
+    // MARK: - Producing the File
+
+    private var canExport: Bool {
+        kind == .backup || selectedAccountIDs?.isEmpty != true
     }
-    
-    // MARK: - Logic
-    
-    private func prepareAndExportCSV() {
-        csvDocument = prepareCSVDocument()
-        showCSVExporter = true
-    }
-    
-    private func prepareAndExportJSON() {
-        // Ensure templates are included in the snapshot
-        let doc = prepareJSONDocument()
+
+    private func prepare(forSharing: Bool) async {
+        isPreparing = true
+        defer { isPreparing = false }
         do {
-            let encoder = JSONEncoder()
-            _ = try encoder.encode(doc.savedData)
-            jsonDocument = doc
-            showJSONExporter = true
-        } catch {
-            print("Encoding Error: \(error)")
-            errorMessage = "Could not prepare backup: \(error.localizedDescription)"
-            showErrorAlert = true
-        }
-    }
-    
-    private func handleResult(_ result: Result<URL, Error>) {
-        switch result {
-        case .success(let url):
-            print("Exported to \(url)")
-            dismiss()
-        case .failure(let error):
-            print("Export failed: \(error.localizedDescription)")
-            errorMessage = error.localizedDescription
-            showErrorAlert = true
-        }
-    }
-    
-    // MARK: - Document Builders
-    
-    private func prepareJSONDocument() -> JSONBackupDocument {
-        let snapshot = SavedData(
-            accounts: accountStore.accounts,
-            accountGroups: accountStore.accountGroups,
-            categories: transactionStore.categories,
-            transactions: transactionStore.transactions,
-            templates: transactionStore.templates,
-            insightPresets: transactionStore.insightPresets,
-            remarkBuckets: transactionStore.remarkBuckets
-        )
-        return JSONBackupDocument(data: snapshot)
-    }
-
-    private func prepareCSVDocument() -> CSVDocument {
-            let filtered = transactionStore.transactions
-                .filter { $0.date >= startDate && $0.date <= endDate }
-                .sorted(by: { $0.date < $1.date })
-
-            var csv = "ID,Date,Type,Account,Category,Remark,Amount\n"
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "yyyy-MM-dd"
-            
-            for tx in filtered {
-                let accountName = accountStore.accounts.first(where: { $0.id == tx.accountID })?.name ?? "Unknown"
-                let categoryName = transactionStore.categories.first(where: { $0.id == tx.categoryID })?.name ?? "Unknown"
-                let dateStr = dateFormatter.string(from: tx.date)
-                
-                // FIX 1: Convert Decimal to Double for string formatting
-                let doubleAmount = NSDecimalNumber(decimal: tx.amount).doubleValue
-                let amountStr = String(format: "%.2f", doubleAmount)
-                
-                // Commas and newlines would break the CSV column layout
-                let safeRemark = tx.remark
-                    .replacingOccurrences(of: ",", with: " ")
-                    .replacingOccurrences(of: "\n", with: " ")
-                
-                // FIX 2: Use .uuidString explicitly
-                csv += "\(tx.id.uuidString),\(dateStr),\(tx.type.rawValue),\(accountName),\(categoryName),\(safeRemark),\(amountStr)\n"
+            let file = try await makeFile()
+            if forSharing {
+                shareItem = ShareItem(url: try file.temporaryURL())
+            } else {
+                fileToSave = file
             }
-            return CSVDocument(text: csv)
+        } catch {
+            errorMessage = error.localizedDescription
         }
-
-    // MARK: - Safe Filenames
-
-    private func defaultCSVName() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd"
-        return "Transactions_\(formatter.string(from: startDate))_\(formatter.string(from: endDate))"
     }
-    
-    private func defaultJSONName() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        return "PocketLedger_Backup_\(formatter.string(from: Date()))"
+
+    private func makeFile() async throws -> ExportFile {
+        let stamp = CSVExporter.dateString(Date())
+        switch kind {
+        case .csv:
+            let text = exporter.csv(from: transactionStore.transactions, options: csvOptions)
+            let (start, end) = dateRange
+            let name = "\(accountStore.activeBook?.name ?? "Pocket Ledger") \(CSVExporter.dateString(start)) to \(CSVExporter.dateString(end))"
+            return ExportFile(data: Data(text.utf8), fileName: name, contentType: .commaSeparatedText)
+        case .backup:
+            let archive = try await accountStore.makeBackupArchive(transactionStore: transactionStore,
+                                                                   allBooks: backsUpAllBooks)
+            let scope = backsUpAllBooks ? "All Books" : (accountStore.activeBook?.name ?? "Book")
+            return ExportFile(data: try BackupCoding.encode(archive),
+                              fileName: "Pocket Ledger Backup \(scope) \(stamp)",
+                              contentType: .json)
+        }
+    }
+}
+
+// MARK: - Account Filter
+
+/// Picks which accounts a spreadsheet includes. `nil` means all of them,
+/// so accounts added later are included too.
+private struct AccountMultiPicker: View {
+    let accounts: [Account]
+    @Binding var selection: Set<UUID>?
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    selection = selection == nil ? [] : nil
+                } label: {
+                    row(title: "All Accounts", isOn: selection == nil)
+                }
+            }
+            Section {
+                ForEach(accounts) { account in
+                    Button {
+                        toggle(account.id)
+                    } label: {
+                        row(title: account.name,
+                            subtitle: account.isArchived ? "Archived" : account.accountType.rawValue,
+                            isOn: selection?.contains(account.id) ?? true)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Accounts")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func toggle(_ id: UUID) {
+        var current = selection ?? Set(accounts.map(\.id))
+        if current.contains(id) { current.remove(id) } else { current.insert(id) }
+        selection = current.count == accounts.count ? nil : current
+    }
+
+    private func row(title: String, subtitle: String? = nil, isOn: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                if let subtitle {
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isOn ? Color.accentColor : .secondary)
+                .imageScale(.large)
+        }
+        .contentShape(Rectangle())
     }
 }

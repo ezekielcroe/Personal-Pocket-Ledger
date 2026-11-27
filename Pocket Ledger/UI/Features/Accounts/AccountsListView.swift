@@ -16,6 +16,11 @@ struct AccountsListView: View {
     // NEW: State for Reconcile Sheet
     @State private var showingReconcileSheet = false
     
+    /// The account or group open in the detail column. On a wide screen
+    /// (iPad, an unfolded iPhone Duo) it shows beside the list; on a narrow
+    /// one the split view collapses and this drives a normal push.
+    @State private var selection: AccountsRoute?
+    
     // MARK: - Expansion States
     @State private var isDebitExpanded = true
     @State private var isGoalsExpanded = true
@@ -55,178 +60,213 @@ struct AccountsListView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                List {
-                    if store.accounts.isEmpty && store.accountGroups.isEmpty {
-                        Text("No accounts yet. Tap + to add one.")
-                            .foregroundColor(.secondary)
-                            .padding()
-                    }
+        NavigationSplitView {
+            accountsList
+                .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
+        } detail: {
+            NavigationStack {
+                detail
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private var detail: some View {
+        switch selection {
+        case .account(let id):
+            if let account = store.accounts.first(where: { $0.id == id }) {
+                AccountDetailView(account: account).id(id)
+            } else {
+                noSelection
+            }
+        case .group(let id):
+            if let group = store.accountGroups.first(where: { $0.id == id }) {
+                AccountGroupDetailView(group: group).id(id)
+            } else {
+                noSelection
+            }
+        case nil:
+            noSelection
+        }
+    }
+    
+    private var noSelection: some View {
+        ContentUnavailableView("No Account Selected",
+                               systemImage: "building.columns",
+                               description: Text("Choose an account or group to see its balance and history."))
+    }
+    
+    private var accountsList: some View {
+        ZStack(alignment: .bottomTrailing) {
+            List(selection: $selection) {
+                if store.accounts.isEmpty && store.accountGroups.isEmpty {
+                    Text("No accounts yet. Tap + to add one.")
+                        .foregroundColor(.secondary)
+                        .padding()
+                }
 
-                    // SECTION 1: DEBIT
-                    if !debitAccounts.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isDebitExpanded,
-                            content: { ForEach(debitAccounts) { accountRowLink(for: $0) } },
-                            label: { headerLabel(title: "Debit accounts", count: debitAccounts.count) }
-                        )
-                    }
+                // SECTION 1: DEBIT
+                if !debitAccounts.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isDebitExpanded,
+                        content: { ForEach(debitAccounts) { accountRowLink(for: $0) } },
+                        label: { headerLabel(title: "Debit accounts", count: debitAccounts.count) }
+                    )
+                }
 
-                    // SECTION 2: GOALS
-                    if !goalAccounts.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isGoalsExpanded,
-                            content: { ForEach(goalAccounts) { accountRowLink(for: $0) } },
-                            label: { headerLabel(title: "Goal accounts", count: goalAccounts.count) }
-                        )
-                    }
-                    
-                    // SECTION 3: BUDGETS
-                    if !budgetAccounts.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isBudgetsExpanded,
-                            content: { ForEach(budgetAccounts) { accountRowLink(for: $0) } },
-                            label: { headerLabel(title: "Limit accounts", count: budgetAccounts.count) }
-                        )
-                    }
-                    
-                    // SECTION 4: DEBTS
-                    if !debtAccounts.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isDebtsExpanded,
-                            content: { ForEach(debtAccounts) { accountRowLink(for: $0) } },
-                            label: { headerLabel(title: "Debt accounts", count: debtAccounts.count) }
-                        )
-                    }
-                    
-                    // SECTION 5: ACCOUNT GROUPS
-                    if !store.accountGroups.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isGroupsExpanded,
-                            content: {
-                                ForEach(store.accountGroups) { group in
-                                    NavigationLink(destination: AccountGroupDetailView(group: group)) {
-                                        HStack {
-                                            Image(systemName: "folder")
-                                                .foregroundColor(.blue)
-                                            Text(group.name)
-                                                .fontWeight(.medium)
-                                            Spacer()
-                                            // Read from cache — O(1) dictionary lookup
-                                            Text((store.groupBalances[group.id] ?? 0).formattedCurrency(symbol: currencySymbol))
-                                                .font(.system(.body, design: .monospaced))
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    .swipeActions(edge: .leading) {
-                                        Button { groupToEdit = group } label: { Label("Edit", systemImage: "pencil") }
-                                            .tint(.blue)
-                                    }
-                                    .swipeActions(edge: .trailing) {
-                                        Button(role: .destructive) { store.deleteAccountGroup(group) } label: { Label("Delete", systemImage: "trash") }
-                                    }
-                                }
-                            },
-                            label: { headerLabel(title: "Groups", count: store.accountGroups.count) }
-                        )
-                    }
-                    
-                    // SECTION 6: ARCHIVED
-                    if !archivedAccounts.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isArchivedExpanded,
-                            content: {
-                                ForEach(archivedAccounts) { account in
-                                    NavigationLink(destination: AccountDetailView(account: account)) {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(account.name)
-                                                    .font(.headline)
-                                                    .foregroundColor(.secondary)
-                                                
-                                                HStack(spacing: 4) {
-                                                    Image(systemName: "archivebox.fill")
-                                                        .font(.caption2)
-                                                    Text("Archived")
-                                                        .font(.caption)
-                                                }
-                                                .foregroundColor(.secondary)
-                                            }
-                                            Spacer()
-                                            // Read from cache — O(1) dictionary lookup
-                                            Text((store.balances[account.id] ?? 0).formattedCurrency(symbol: currencySymbol))
-                                                .font(.system(.body, design: .monospaced))
-                                                .foregroundColor(.secondary)
-                                                .opacity(0.6)
-                                        }
-                                    }
-                                    .swipeActions(edge: .trailing) {
-                                        Button(role: .destructive) { store.deleteAccount(account) } label: { Label("Delete", systemImage: "trash") }
-                                    }
-                                }
-                            },
-                            label: { headerLabel(title: "Archived", count: archivedAccounts.count) }
-                        )
-                    }
-
-                    // Footer spacer
-                    Color.clear.frame(height: 80).listRowBackground(Color.clear)
+                // SECTION 2: GOALS
+                if !goalAccounts.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isGoalsExpanded,
+                        content: { ForEach(goalAccounts) { accountRowLink(for: $0) } },
+                        label: { headerLabel(title: "Goal accounts", count: goalAccounts.count) }
+                    )
                 }
                 
-                // FABs: Reconcile beside the add menu
-                HStack(spacing: 14) {
-                    Button { showingReconcileSheet = true } label: {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(width: 48, height: 48)
-                            .background(Circle().fill(Color.green))
-                            .shadow(radius: 4)
-                    }
-                    
-                    Menu {
-                        Button { globalAddAccountTrigger = true } label: { Label("New Account", systemImage: "plus") }
-                        Button { globalAddGroupTrigger = true } label: { Label("New Account Group", systemImage: "folder.badge.plus") }
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 56))
-                            .foregroundColor(.blue)
-                            .shadow(radius: 4)
-                    }
+                // SECTION 3: BUDGETS
+                if !budgetAccounts.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isBudgetsExpanded,
+                        content: { ForEach(budgetAccounts) { accountRowLink(for: $0) } },
+                        label: { headerLabel(title: "Limit accounts", count: budgetAccounts.count) }
+                    )
                 }
-                .padding()
-            }
-            .navigationTitle("Accounts")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: toggleAllSections) {
-                        let anyExpanded = isDebitExpanded || isGoalsExpanded || isBudgetsExpanded || isDebtsExpanded || isGroupsExpanded
-                        Image(systemName: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
-                    }
+                
+                // SECTION 4: DEBTS
+                if !debtAccounts.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isDebtsExpanded,
+                        content: { ForEach(debtAccounts) { accountRowLink(for: $0) } },
+                        label: { headerLabel(title: "Debt accounts", count: debtAccounts.count) }
+                    )
                 }
-            }
-            .sheet(item: $accountToEdit) { account in
-                EditAccountView(account: account)
-                    .environmentObject(store)
-            }
-            .sheet(item: $groupToEdit) { group in
-                AddAccountGroupView(groupToEdit: group)
-                    .environmentObject(store)
-                    .environmentObject(transactionStore)
-            }
-            .sheet(isPresented: $showingReconcileSheet) {
-                NavigationStack {
-                    ReconcileSessionView()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Close") { showingReconcileSheet = false }
+                
+                // SECTION 5: ACCOUNT GROUPS
+                if !store.accountGroups.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isGroupsExpanded,
+                        content: {
+                            ForEach(store.accountGroups) { group in
+                                NavigationLink(value: AccountsRoute.group(group.id)) {
+                                    HStack {
+                                        Image(systemName: "folder")
+                                            .foregroundColor(.blue)
+                                        Text(group.name)
+                                            .fontWeight(.medium)
+                                        Spacer()
+                                        // Read from cache — O(1) dictionary lookup
+                                        Text((store.groupBalances[group.id] ?? 0).formattedCurrency(symbol: currencySymbol))
+                                            .font(.system(.body, design: .monospaced))
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                                .swipeActions(edge: .leading) {
+                                    Button { groupToEdit = group } label: { Label("Edit", systemImage: "pencil") }
+                                        .tint(.blue)
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) { store.deleteAccountGroup(group) } label: { Label("Delete", systemImage: "trash") }
+                                }
                             }
-                        }
+                        },
+                        label: { headerLabel(title: "Groups", count: store.accountGroups.count) }
+                    )
                 }
+                
+                // SECTION 6: ARCHIVED
+                if !archivedAccounts.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isArchivedExpanded,
+                        content: {
+                            ForEach(archivedAccounts) { account in
+                                NavigationLink(value: AccountsRoute.account(account.id)) {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(account.name)
+                                                .font(.headline)
+                                                .foregroundColor(.secondary)
+                                            
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "archivebox.fill")
+                                                    .font(.caption2)
+                                                Text("Archived")
+                                                    .font(.caption)
+                                            }
+                                            .foregroundColor(.secondary)
+                                        }
+                                        Spacer()
+                                        // Read from cache — O(1) dictionary lookup
+                                        Text((store.balances[account.id] ?? 0).formattedCurrency(symbol: currencySymbol))
+                                            .font(.system(.body, design: .monospaced))
+                                            .foregroundColor(.secondary)
+                                            .opacity(0.6)
+                                    }
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) { store.deleteAccount(account) } label: { Label("Delete", systemImage: "trash") }
+                                }
+                            }
+                        },
+                        label: { headerLabel(title: "Archived", count: archivedAccounts.count) }
+                    )
+                }
+
+                // Footer spacer
+                Color.clear.frame(height: 80).listRowBackground(Color.clear)
+            }
+            
+            // FABs: Reconcile beside the add menu
+            HStack(spacing: 14) {
+                Button { showingReconcileSheet = true } label: {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Color.green))
+                        .shadow(radius: 4)
+                }
+                
+                Menu {
+                    Button { globalAddAccountTrigger = true } label: { Label("New Account", systemImage: "plus") }
+                    Button { globalAddGroupTrigger = true } label: { Label("New Account Group", systemImage: "folder.badge.plus") }
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundColor(.blue)
+                        .shadow(radius: 4)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Accounts")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: toggleAllSections) {
+                    let anyExpanded = isDebitExpanded || isGoalsExpanded || isBudgetsExpanded || isDebtsExpanded || isGroupsExpanded
+                    Image(systemName: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                }
+            }
+        }
+        .sheet(item: $accountToEdit) { account in
+            EditAccountView(account: account)
+                .environmentObject(store)
+        }
+        .sheet(item: $groupToEdit) { group in
+            AddAccountGroupView(groupToEdit: group)
                 .environmentObject(store)
                 .environmentObject(transactionStore)
+        }
+        .sheet(isPresented: $showingReconcileSheet) {
+            NavigationStack {
+                ReconcileSessionView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { showingReconcileSheet = false }
+                        }
+                    }
             }
+            .environmentObject(store)
+            .environmentObject(transactionStore)
         }
     }
     
@@ -256,7 +296,7 @@ struct AccountsListView: View {
     
     @ViewBuilder
     private func accountRowLink(for account: Account) -> some View {
-        NavigationLink(destination: AccountDetailView(account: account)) {
+        NavigationLink(value: AccountsRoute.account(account.id)) {
             AccountRow(account: account)
         }
         .swipeActions(edge: .leading) {
@@ -274,6 +314,12 @@ struct AccountsListView: View {
             .tint(.orange)
         }
     }
+}
+
+/// What the Accounts detail column shows.
+enum AccountsRoute: Hashable {
+    case account(UUID)
+    case group(UUID)
 }
 
 // MARK: - Account Row

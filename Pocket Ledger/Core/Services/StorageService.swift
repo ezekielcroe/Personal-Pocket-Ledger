@@ -76,7 +76,19 @@ actor StorageService {
     }
     
     // MARK: - Raw Data Helpers
-    
+
+    /// Writes raw bytes to a file in Documents, encrypted at rest.
+    func saveData(_ data: Data, to filename: String) throws {
+        try data.write(to: fileURL(for: filename), options: [.atomic, .completeFileProtection])
+    }
+
+    /// Reads raw bytes from a file in Documents, or nil if it doesn't exist.
+    func loadData(from filename: String) throws -> Data? {
+        let url = fileURL(for: filename)
+        guard fileManager.fileExists(atPath: url.path) else { return nil }
+        return try Data(contentsOf: url)
+    }
+
     /// Used for exporting non-JSON data (like CSVs)
     func write(_ data: Data, to url: URL) throws {
         try data.write(to: url, options: [.atomic, .completeFileProtection])
