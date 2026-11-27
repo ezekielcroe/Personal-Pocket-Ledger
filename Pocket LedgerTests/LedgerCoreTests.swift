@@ -1,0 +1,126 @@
+//
+//  LedgerCoreTests.swift
+//  Pocket LedgerTests
+//
+//  Characterisation tests for the money logic everything else builds on:
+//  balances, account types, group roll-ups, and reading older data files.
+//
+
+import XCTest
+@testable import Pocket_Ledger
+
+final class LedgerCoreTests: XCTestCase {
+
+    private func tx(_ type: TransactionType, _ amount: Decimal, account: UUID) -> Transaction {
+        Transaction(type: type, accountID: account, categoryID: UUID(), amount: amount)
+    }
+
+    // MARK: - Balances
+
+    func testDebitBalanceAddsInflowsAndSubtractsOutflows() {
+        let account = Account(name: "Checking", initialAmount: 100)
+        let other = UUID()
+        let history = [tx(.inflow, 50, account: account.id),
+                       tx(.outflow, 30, account: account.id),
+                       tx(.outflow, 999, account: other)]
+        XCTAssertEqual(FinancialCalculator.balance(for: account, in: history), 120)
+    }
+
+    func testCreditBalanceIsTheReverse() {
+        // Credit accounts track what is owed: spending raises it, payments lower it.
+        let card = Account(name: "Card", initialAmount: 200, isCredit: true, targetAmount: 1000)
+        let history = [tx(.outflow, 50, account: card.id),
+                       tx(.inflow, 120, account: card.id)]
+        XCTAssertEqual(FinancialCalculator.balance(for: card, in: history), 130)
+    }
+
+    func testTransferTypeIsIgnoredByBalances() {
+        // Transfers are stored as an outflow leg and an inflow leg; a bare
+        // .transfer row never moves a balance.
+        let account = Account(name: "Checking", initialAmount: 10)
+        XCTAssertEqual(FinancialCalculator.balance(for: account, in: [tx(.transfer, 5, account: account.id)]), 10)
+    }
+
+    func testDecimalAmountsDoNotDrift() {
+        let account = Account(name: "Cash")
+        let history = (0..<10).map { _ in tx(.inflow, Decimal(string: "0.1")!, account: account.id) }
+        XCTAssertEqual(FinancialCalculator.balance(for: account, in: history), 1)
+    }
+
+    // MARK: - Account Types
+
+    func testAccountTypeFromCreditFlagAndTarget() {
+        XCTAssertEqual(Account(name: "a").accountType, .debit)
+        XCTAssertEqual(Account(name: "b", targetAmount: 500).accountType, .goal)
+        XCTAssertEqual(Account(name: "c", isCredit: true, targetAmount: 500).accountType, .limit)
+        XCTAssertEqual(Account(name: "d", isCredit: true).accountType, .debt)
+        XCTAssertEqual(Account(name: "e", isCredit: true, targetAmount: 0).accountType, .debt)
+    }
+
+    // MARK: - Groups
+
+    func testGroupBalanceCountsEachAccountOnceAndSubtractsCredit() {
+        let cash = Account(name: "Cash", initialAmount: 1000)
+        let card = Account(name: "Card", initialAmount: 300, isCredit: true, targetAmount: 2000)
+        let inner = AccountGroup(name: "Inner", memberIDs: [cash.id])
+        // Cash appears directly and through the inner group: still counted once.
+        let outer = AccountGroup(name: "Outer", memberIDs: [cash.id, card.id, inner.id])
+
+        let total = FinancialCalculator.groupBalance(outer, in: [inner, outer], accounts: [cash, card], transactions: [])
+        XCTAssertEqual(total, 700)
+        XCTAssertEqual(outer.depth(in: [inner, outer]), 1)
+        XCTAssertEqual(inner.depth(in: [inner, outer]), 0)
+    }
+
+    func testCycleDetectionWhenAddingMembers() {
+        let a = AccountGroup(name: "A")
+        var b = AccountGroup(name: "B", memberIDs: [a.id])
+        let groups = [a, b]
+        XCTAssertTrue(a.wouldCreateCycle(byAdding: b.id, in: groups), "B already contains A")
+        XCTAssertTrue(a.wouldCreateCycle(byAdding: a.id, in: groups))
+        b.memberIDs = []
+        XCTAssertFalse(a.wouldCreateCycle(byAdding: b.id, in: [a, b]))
+    }
+
+    func testGroupRollUpStopsAtACycleInStoredData() {
+        // Cycles can't be created in the editor, but merged edits from two
+        // devices could produce one. The roll-up must still terminate.
+        let cash = Account(name: "Cash", initialAmount: 5)
+        let aID = UUID(), bID = UUID()
+        let a = AccountGroup(id: aID, name: "A", memberIDs: [bID, cash.id])
+        let b = AccountGroup(id: bID, name: "B", memberIDs: [aID])
+        XCTAssertEqual(a.allAccountIDs(in: [a, b], accounts: [cash]), [cash.id])
+    }
+
+    // MARK: - Older Data Files
+
+    func testTransactionFromBeforeRemarksExistedStillLoads() throws {
+        let json = """
+        {"id":"\(UUID().uuidString)","type":"outflow","accountID":"\(UUID().uuidString)",
+         "categoryID":"\(UUID().uuidString)","amount":12.5,"date":"2026-01-02T03:04:05Z",
+         "tagIDs":["\(UUID().uuidString)"]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let transaction = try decoder.decode(Transaction.self, from: Data(json.utf8))
+        XCTAssertEqual(transaction.remark, "")
+        XCTAssertFalse(transaction.isOutlier)
+        XCTAssertEqual(transaction.legacyTagIDs.count, 1)
+
+        let reencoded = String(decoding: try JSONEncoder().encode(transaction), as: UTF8.self)
+        XCTAssertFalse(reencoded.contains("tagIDs"), "Legacy tag IDs are never written back")
+    }
+
+    func testLegacyTagsFoldIntoRemarks() {
+        let tag = LegacyTag(id: UUID(), name: "work")
+        var transactions = [Transaction(type: .outflow, accountID: UUID(), categoryID: UUID(), amount: 1, remark: "Lunch")]
+        transactions[0].legacyTagIDs = [tag.id]
+        var templates: [TransactionTemplate] = []
+
+        XCTAssertTrue(LegacyTagMigration.fold([tag], transactions: &transactions, templates: &templates))
+        XCTAssertEqual(transactions[0].remark, "Lunch (work)")
+        XCTAssertTrue(transactions[0].legacyTagIDs.isEmpty)
+        XCTAssertFalse(LegacyTagMigration.fold([tag], transactions: &transactions, templates: &templates),
+                       "Runs once")
+    }
+}
