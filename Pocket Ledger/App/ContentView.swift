@@ -13,6 +13,7 @@ struct ContentView: View {
     
     // Deep Link State (Internal)
     @State private var pendingTemplate: TransactionTemplate?
+    @ObservedObject private var reminderRouter = ReminderRouter.shared
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -55,13 +56,9 @@ struct ContentView: View {
         }
         
         // MARK: - Notification Handling
-        .onReceive(NotificationCenter.default.publisher(for: .openTransactionTemplate)) { notification in
-            if let idString = notification.userInfo?["id"] as? String,
-               let uuid = UUID(uuidString: idString),
-               let foundTemplate = transactionStore.templates.first(where: { $0.id == uuid }) {
-                pendingTemplate = foundTemplate
-            }
-        }
+        .onChange(of: reminderRouter.request) { openTappedReminder() }
+        .onChange(of: accountStore.isLoaded) { openTappedReminder() }
+        .onAppear { openTappedReminder() }
         
         .sheet(isPresented: $showAddAccount) {
             AddAccountView()
@@ -74,6 +71,20 @@ struct ContentView: View {
         .sheet(item: $pendingTemplate) { template in
             AddTransactionView(initialType: template.type, template: template)
                 .environmentObject(transactionStore)
+        }
+    }
+    
+    /// Opens the Add Transaction form for a tapped reminder, switching to
+    /// the reminder's book first if another one is open.
+    private func openTappedReminder() {
+        guard let request = reminderRouter.request, accountStore.isLoaded else { return }
+        reminderRouter.request = nil
+        Task {
+            if let bookID = request.bookID, bookID != accountStore.activeBook?.id,
+               let book = accountStore.availableBooks.first(where: { $0.id == bookID }) {
+                await accountStore.switchToBook(book, transactionStore: transactionStore)
+            }
+            pendingTemplate = transactionStore.templates.first { $0.id == request.templateID }
         }
     }
 }

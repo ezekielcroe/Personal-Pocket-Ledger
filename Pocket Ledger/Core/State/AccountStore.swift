@@ -152,6 +152,7 @@ class AccountStore: ObservableObject {
         availableBooks.removeAll { $0.id == book.id }
         saveBookIndex()
         CloudSyncController.shared.bookDeleted(book.id)
+        NotificationManager.shared.updateReminders(for: [], bookID: book.id)
         
         Task {
             await BookFiles.delete(bookID: book.id)
@@ -587,6 +588,7 @@ extension AccountStore {
         availableBooks.removeAll { $0.id == bookID }
         try? await BookFiles.saveIndex(bookIndex)
         await BookFiles.delete(bookID: bookID)
+        NotificationManager.shared.updateReminders(for: [], bookID: bookID)
     }
 }
 

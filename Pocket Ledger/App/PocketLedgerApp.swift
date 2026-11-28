@@ -3,11 +3,24 @@
 //  Pocket Ledger
 //
 
+import Combine
 import SwiftUI
 import UserNotifications
 
-extension Notification.Name {
-    static let openTransactionTemplate = Notification.Name("openTransactionTemplate")
+/// A template reminder the user tapped, waiting to be opened once the
+/// books are loaded.
+@MainActor
+final class ReminderRouter: ObservableObject {
+    static let shared = ReminderRouter()
+
+    struct Request: Equatable {
+        let templateID: UUID
+        /// The book the template belongs to. Nil for reminders scheduled
+        /// before book IDs were included.
+        let bookID: UUID?
+    }
+
+    @Published var request: Request?
 }
 
 @main
@@ -112,7 +125,6 @@ struct PocketLedgerApp: App {
             }
             .onAppear {
                 if isAppLockEnabled { isLocked = true }
-                appDelegate.transactionStore = transactionStore
             }
             
             // Show the User Manual on first launch only.
@@ -163,9 +175,6 @@ extension PocketLedgerApp {
 
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     
-    weak var transactionStore: TransactionStore?
-    private var pendingTemplateID: String?
-    
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -189,53 +198,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
-        let templateID = userInfo["templateID"] as? String ?? response.notification.request.identifier
-        
-        if let store = transactionStore, !store.templates.isEmpty {
-            postNotification(templateID: templateID)
-        } else {
-            // Cold launch: templates aren't loaded yet, so keep the ID and retry.
-            pendingTemplateID = templateID
-            startPollingForPendingNotification()
+        if let templateID = (userInfo["templateID"] as? String).flatMap(UUID.init(uuidString:)) {
+            let bookID = (userInfo["bookID"] as? String).flatMap(UUID.init(uuidString:))
+            // ContentView opens it as soon as the books are loaded.
+            ReminderRouter.shared.request = .init(templateID: templateID, bookID: bookID)
         }
-        
         completionHandler()
-    }
-    
-    /// Retries every 0.5s, up to 10 times, until templates have loaded.
-    private func startPollingForPendingNotification() {
-        var attempts = 0
-        let maxAttempts = 10
-        
-        func poll() {
-            guard let templateID = pendingTemplateID else { return }
-            attempts += 1
-            
-            if let store = transactionStore,
-               store.templates.contains(where: { $0.id.uuidString == templateID }) {
-                postNotification(templateID: templateID)
-                pendingTemplateID = nil
-            } else if attempts < maxAttempts {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    poll()
-                }
-            } else {
-                print("Deep link: gave up waiting for template \(templateID) after \(maxAttempts) attempts")
-                pendingTemplateID = nil
-            }
-        }
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            poll()
-        }
-    }
-    
-    private func postNotification(templateID: String) {
-        NotificationCenter.default.post(
-            name: .openTransactionTemplate,
-            object: nil,
-            userInfo: ["id": templateID]
-        )
     }
     
     func userNotificationCenter(_ center: UNUserNotificationCenter,
