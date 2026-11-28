@@ -117,7 +117,7 @@ struct ReconcileSessionView: View {
 
     private var rootGroups: [AccountGroup] {
         accountStore.accountGroups
-            .filter { accountStore.depth(of: $0) == 0 }
+            .filter { $0.isTopLevel(in: accountStore.accountGroups) }
             .sorted { staleness(of: $0) > staleness(of: $1) }
     }
 
