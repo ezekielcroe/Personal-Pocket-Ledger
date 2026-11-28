@@ -41,10 +41,6 @@ class TransactionStore: ObservableObject {
     // MARK: - Persistence
     // =========================================================
     
-    func transactions(for account: Account) -> [Transaction] {
-        transactions.filter { $0.accountID == account.id }
-    }
-    
     func loadTransactions(for book: BookMetadata) async {
         do {
             let data = try await StorageService.shared.load(

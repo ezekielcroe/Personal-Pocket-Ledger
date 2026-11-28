@@ -371,16 +371,6 @@ class AccountStore: ObservableObject {
         }
     }
     
-    public func unarchiveAccountIfNeeded(id: UUID) {
-        if let index = accounts.firstIndex(where: { $0.id == id }) {
-            if accounts[index].isArchived {
-                accounts[index].archivedDate = nil
-                recomputeBalances(using: transactionStore?.transactions ?? [])
-                save()
-            }
-        }
-    }
-    
     
     // =========================================================
     // MARK: - Group Operations
@@ -400,68 +390,12 @@ class AccountStore: ObservableObject {
         return result
     }
     
-    func addMember(_ memberID: UUID, to groupID: UUID) throws {
-        guard let index = accountGroups.firstIndex(where: { $0.id == groupID }) else {
-            throw GroupError.groupNotFound
-        }
-        
-        var group = accountGroups[index]
-        
-        if accountGroups.contains(where: { $0.id == memberID }) {
-            if group.wouldCreateCycle(byAdding: memberID, in: accountGroups) {
-                throw GroupError.wouldCreateCycle
-            }
-        }
-        
-        if group.memberIDs.contains(memberID) {
-            throw GroupError.memberAlreadyExists
-        }
-        
-        group.memberIDs.append(memberID)
-        accountGroups[index] = group
-        recomputeBalances(using: transactionStore?.transactions ?? [])
-        save()
-    }
-    
-    func removeMember(_ memberID: UUID, from groupID: UUID) {
-        guard let index = accountGroups.firstIndex(where: { $0.id == groupID }) else { return }
-        
-        var group = accountGroups[index]
-        group.memberIDs.removeAll { $0 == memberID }
-        accountGroups[index] = group
-        recomputeBalances(using: transactionStore?.transactions ?? [])
-        save()
-    }
-    
     func depth(of group: AccountGroup) -> Int {
         group.depth(in: accountGroups)
     }
     
     func allAccountIDs(in group: AccountGroup) -> [UUID] {
         Array(group.allAccountIDs(in: accountGroups, accounts: accounts))
-    }
-    
-    func validateGroupStructure() -> [GroupValidationError] {
-        var errors: [GroupValidationError] = []
-        
-        for group in accountGroups {
-            for memberID in group.memberIDs {
-                if accountGroups.contains(where: { $0.id == memberID }) {
-                    if group.wouldCreateCycle(byAdding: memberID, in: accountGroups) {
-                        errors.append(.cycle(groupName: group.name))
-                    }
-                }
-                
-                let isAccount = accounts.contains(where: { $0.id == memberID })
-                let isGroup = accountGroups.contains(where: { $0.id == memberID })
-                
-                if !isAccount && !isGroup {
-                    errors.append(.orphanedMember(groupName: group.name, memberID: memberID))
-                }
-            }
-        }
-        
-        return errors
     }
     
     
@@ -702,44 +636,6 @@ enum MemberType: Sendable {
         switch self {
         case .account(let account): return account.name
         case .group(let group):     return group.name
-        }
-    }
-}
-
-enum GroupError: LocalizedError {
-    case groupNotFound
-    case wouldCreateCycle
-    case memberAlreadyExists
-    
-    var errorDescription: String? {
-        switch self {
-        case .groupNotFound:
-            return "Group not found"
-        case .wouldCreateCycle:
-            return "Adding this group would create a circular reference"
-        case .memberAlreadyExists:
-            return "This member is already in the group"
-        }
-    }
-}
-
-enum GroupValidationError: Identifiable {
-    case cycle(groupName: String)
-    case orphanedMember(groupName: String, memberID: UUID)
-    
-    var id: String {
-        switch self {
-        case .cycle(let name):              return "cycle-\(name)"
-        case .orphanedMember(let name, let id): return "orphan-\(name)-\(id)"
-        }
-    }
-    
-    var description: String {
-        switch self {
-        case .cycle(let name):
-            return "Circular reference detected in group: \(name)"
-        case .orphanedMember(let name, let id):
-            return "Orphaned member in group '\(name)': \(id)"
         }
     }
 }

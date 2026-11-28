@@ -36,7 +36,6 @@
 		FEC7030A2F3B07EC00B6BC19 /* EditAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702E52F3B07EC00B6BC19 /* EditAccountView.swift */; };
 		FEC7030C2F3B07EC00B6BC19 /* ReconcileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702E72F3B07EC00B6BC19 /* ReconcileView.swift */; };
 		FEC7030F2F3B07EC00B6BC19 /* AddCategoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702EC2F3B07EC00B6BC19 /* AddCategoryView.swift */; };
-		FEC703102F3B07EC00B6BC19 /* CategoryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702ED2F3B07EC00B6BC19 /* CategoryDetailView.swift */; };
 		FEC703112F3B07EC00B6BC19 /* EditCategoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702EE2F3B07EC00B6BC19 /* EditCategoryView.swift */; };
 		FEC703122F3B07EC00B6BC19 /* ManageCategoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702EF2F3B07EC00B6BC19 /* ManageCategoriesView.swift */; };
 		FEC703132F3B07EC00B6BC19 /* ExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC702F12F3B07EC00B6BC19 /* ExportView.swift */; };
@@ -117,7 +116,6 @@
 		FEC702E52F3B07EC00B6BC19 /* EditAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditAccountView.swift; sourceTree = "<group>"; };
 		FEC702E72F3B07EC00B6BC19 /* ReconcileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReconcileView.swift; sourceTree = "<group>"; };
 		FEC702EC2F3B07EC00B6BC19 /* AddCategoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCategoryView.swift; sourceTree = "<group>"; };
-		FEC702ED2F3B07EC00B6BC19 /* CategoryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryDetailView.swift; sourceTree = "<group>"; };
 		FEC702EE2F3B07EC00B6BC19 /* EditCategoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCategoryView.swift; sourceTree = "<group>"; };
 		FEC702EF2F3B07EC00B6BC19 /* ManageCategoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManageCategoriesView.swift; sourceTree = "<group>"; };
 		FEC702F12F3B07EC00B6BC19 /* ExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportView.swift; sourceTree = "<group>"; };
@@ -290,7 +288,6 @@
 			isa = PBXGroup;
 			children = (
 				FEC702EC2F3B07EC00B6BC19 /* AddCategoryView.swift */,
-				FEC702ED2F3B07EC00B6BC19 /* CategoryDetailView.swift */,
 				FEC702EE2F3B07EC00B6BC19 /* EditCategoryView.swift */,
 				FEC702EF2F3B07EC00B6BC19 /* ManageCategoriesView.swift */,
 			);
@@ -549,7 +546,6 @@
 				FEC7030A2F3B07EC00B6BC19 /* EditAccountView.swift in Sources */,
 				FEC7030C2F3B07EC00B6BC19 /* ReconcileView.swift in Sources */,
 				FEC7030F2F3B07EC00B6BC19 /* AddCategoryView.swift in Sources */,
-				FEC703102F3B07EC00B6BC19 /* CategoryDetailView.swift in Sources */,
 				FEC703112F3B07EC00B6BC19 /* EditCategoryView.swift in Sources */,
 				FEC703122F3B07EC00B6BC19 /* ManageCategoriesView.swift in Sources */,
 				FEC703132F3B07EC00B6BC19 /* ExportView.swift in Sources */,

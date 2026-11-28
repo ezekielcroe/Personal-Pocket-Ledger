@@ -201,17 +201,6 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
     }
     
-    // Keep this public so BudgetApp.onAppear can flush any pending deep link
-    func processPendingNotification() {
-        guard let templateID = pendingTemplateID else { return }
-        
-        if let store = transactionStore,
-           store.templates.contains(where: { $0.id.uuidString == templateID }) {
-            postNotification(templateID: templateID)
-            pendingTemplateID = nil
-        }
-    }
-    
     private func postNotification(templateID: String) {
         NotificationCenter.default.post(
             name: .openTransactionTemplate,

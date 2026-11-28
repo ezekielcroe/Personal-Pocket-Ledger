@@ -90,10 +90,6 @@ nonisolated struct RemarkBucket: Identifiable, Codable, Hashable, Sendable {
     var name: String
     var terms: [String] = []
     
-    /// Same rule Insights uses, so a bucket's list and its row always agree.
-    func matches(_ remark: String) -> Bool {
-        RemarkMatcher.matches(remark, anyOf: RemarkMatcher.parse(terms))
-    }
 }
 
 // MARK: - Legacy Tag (migration only)

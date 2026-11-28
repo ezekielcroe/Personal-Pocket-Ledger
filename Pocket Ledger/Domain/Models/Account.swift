@@ -104,17 +104,6 @@ nonisolated enum PaymentFrequency: String, Codable, CaseIterable, Identifiable, 
     
     var id: String { rawValue }
     
-    /// Returns the number of periods per year
-    var periodsPerYear: Double {
-        switch self {
-        case .weekly:    return 52
-        case .biweekly:  return 26
-        case .monthly:   return 12
-        case .quarterly: return 4
-        case .yearly:    return 1
-        }
-    }
-    
     /// Calculates total number of periods between two dates
     func periodsBetween(from start: Date, to end: Date) -> Int {
         let calendar = Calendar.current

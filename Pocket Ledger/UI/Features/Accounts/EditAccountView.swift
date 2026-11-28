@@ -400,11 +400,4 @@ struct EditAccountView: View {
         dismiss()
     }
     
-    /// Helper to determine if we should treat the target as nil
-    private func isTargetEmptyOrZero(_ str: String, val: Decimal) -> Bool {
-        if str.isEmpty { return true }
-        if !account.isCredit && val == 0 { return true } // Debit/Goal: 0 target = nil
-        // For Credit/Debt: explicit 0 is a valid target (payoff goal), so we keep it unless empty
-        return false
-    }
 }

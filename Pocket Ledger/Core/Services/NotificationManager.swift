@@ -60,49 +60,6 @@ class NotificationManager {
     
     // MARK: - Purge & Reschedule (Nuclear cleanup — call on app launch)
     
-    /// Removes ALL pending and delivered notifications for this book from the
-    /// iOS system, then re-schedules only the ones that should exist based on
-    /// current template data.
-    ///
-    /// This guarantees no ghost notifications survive from old code or
-    /// interrupted cleanup attempts. Safe to call on every app launch.
-    func purgeAndReschedule(for templates: [TransactionTemplate], bookID: UUID) {
-        let center = UNUserNotificationCenter.current()
-        let currentBookPrefix = bookID.uuidString + "_"
-        
-        // Step 1: Ask iOS for everything currently pending
-        center.getPendingNotificationRequests { [weak self] requests in
-            guard let self else { return }
-            
-            // Step 2: Remove ALL notifications belonging to this book (no exceptions)
-            let allBookIDs = requests
-                .map { $0.identifier }
-                .filter { $0.hasPrefix(currentBookPrefix) }
-            
-            if !allBookIDs.isEmpty {
-                center.removePendingNotificationRequests(withIdentifiers: allBookIDs)
-            }
-            
-            // Step 3: Also clear any delivered notifications sitting in the tray
-            center.getDeliveredNotifications { delivered in
-                let deliveredBookIDs = delivered
-                    .map { $0.request.identifier }
-                    .filter { $0.hasPrefix(currentBookPrefix) }
-                
-                if !deliveredBookIDs.isEmpty {
-                    center.removeDeliveredNotifications(withIdentifiers: deliveredBookIDs)
-                }
-            }
-            
-            // Step 4: Re-schedule only templates that currently have an active reminder
-            for template in templates {
-                if let schedule = template.reminderSchedule {
-                    self.scheduleNotification(for: template, schedule: schedule, bookID: bookID)
-                }
-            }
-        }
-    }
-    
     // MARK: - Incremental Update (for individual changes during a session)
     
     /// Diffs current notifications against the template list: removes stale

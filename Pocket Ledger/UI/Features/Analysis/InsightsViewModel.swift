@@ -57,10 +57,6 @@ class InsightsViewModel: ObservableObject {
     /// The date interval currently displayed.
     var currentDateInterval: DateInterval { interval(offset: periodOffset) }
 
-    var isCurrentPeriodInProgress: Bool {
-        timeRange != .allTime && currentDateInterval.contains(Date())
-    }
-
     /// "month", "week" or "year", for sentences like "by this point last month".
     var periodNoun: String {
         switch timeRange {

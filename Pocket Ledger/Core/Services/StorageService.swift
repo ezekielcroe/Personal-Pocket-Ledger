@@ -89,11 +89,6 @@ actor StorageService {
         return try Data(contentsOf: url)
     }
 
-    /// Used for exporting non-JSON data (like CSVs)
-    func write(_ data: Data, to url: URL) throws {
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-    }
-    
     /// Used for importing external files (Backups/Imports)
     func readSecureData(from url: URL) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in

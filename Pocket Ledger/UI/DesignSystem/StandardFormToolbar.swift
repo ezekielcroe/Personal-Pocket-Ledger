@@ -156,23 +156,6 @@ extension View {
 
 // MARK: - Reusable Input Components
 
-/// A styled text field for numeric/currency entry.
-struct CurrencyField: View {
-    let title: String
-    @Binding var text: String
-    var isFocused: FocusState<Bool>.Binding? = nil
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            TextField("0.00", text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-        }
-    }
-}
-
 // MARK: - Keyboard Helpers
 
 extension View {

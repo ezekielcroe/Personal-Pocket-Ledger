@@ -32,9 +32,6 @@ struct AddAccountView: View {
                 // SECTION 1: Account Type Toggle
                 Section(footer: Text(accountTypeFooter)) {
                     Toggle(isCredit ? "Debt/Credit Account" : "Cash Account", isOn: $isCredit)
-                        .onChange(of: isCredit) { _, newValue in
-                            // Don't auto-set anything - let user decide
-                        }
                 }
                 
                 // SECTION 2: Basic Info

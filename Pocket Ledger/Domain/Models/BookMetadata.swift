@@ -16,11 +16,6 @@ nonisolated struct BookMetadata: Identifiable, Codable, Hashable, Sendable {
     var created: Date
     var lastOpened: Date
     
-    /// Generates a unique filename for this specific book's data.
-    var fileName: String {
-        "book_\(id.uuidString).json"
-    }
-    
     init(id: UUID = UUID(), name: String, created: Date = Date(), lastOpened: Date = Date()) {
         self.id = id
         self.name = name

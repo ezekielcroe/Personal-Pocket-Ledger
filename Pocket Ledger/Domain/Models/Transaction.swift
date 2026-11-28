@@ -80,19 +80,4 @@ nonisolated struct Transaction: Identifiable, Codable, Hashable, Sendable {
         // legacyTagIDs intentionally not encoded
     }
 
-    // MARK: - Safe ID Generation
-    static func generateUniqueTimestampID() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMddHHmmSSS"
-        
-        // 1. Generate Timestamp
-        let timestamp = formatter.string(from: Date())
-        
-        // 2. Generate 3 random digits (000-999) to prevent collisions
-        // This replaces the unsafe 'static counter'
-        let random = Int.random(in: 0...999)
-        let randomSuffix = String(format: "%03d", random)
-        
-        return timestamp + randomSuffix
-    }
 }

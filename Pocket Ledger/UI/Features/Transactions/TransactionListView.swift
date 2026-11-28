@@ -703,14 +703,6 @@ extension TransactionListView {
             }
         }
         
-        var autoExpand: Bool {
-            switch self {
-            case .future, .today, .yesterday, .thisWeek:
-                return true
-            default:
-                return false
-            }
-        }
     }
     
     struct TimeGroup: Identifiable {
