@@ -91,6 +91,9 @@
 		AACA7A7E4E4CDB933FFDE88F /* InsightsView+Lookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA13E98769C235E5ABF6B258 /* InsightsView+Lookup.swift */; };
 		AA568981A4444F5EE8962DA7 /* InsightCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8D4EF1F188DCA79E1C3384 /* InsightCards.swift */; };
 		AA31C353F7AF912B4AF4A638 /* PresetSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2B3BD20B7692AA2B4BF6EF /* PresetSheets.swift */; };
+		AA8DE1F1AA9C216518B70237 /* AccountDetailView+Status.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA70866B71DF23B90D359F3C /* AccountDetailView+Status.swift */; };
+		AA60811B0C00DCCDBFC36201 /* AccountDetailView+Progress.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA097F131548A58E9CA8B495 /* AccountDetailView+Progress.swift */; };
+		AADA47F3D5F73EE504AA27F2 /* AccountDetailView+Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10885252EAD2A23957A400 /* AccountDetailView+Activity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -190,6 +193,9 @@
 		AA13E98769C235E5ABF6B258 /* InsightsView+Lookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InsightsView+Lookup.swift"; sourceTree = "<group>"; };
 		AA8D4EF1F188DCA79E1C3384 /* InsightCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCards.swift; sourceTree = "<group>"; };
 		AA2B3BD20B7692AA2B4BF6EF /* PresetSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetSheets.swift; sourceTree = "<group>"; };
+		AA70866B71DF23B90D359F3C /* AccountDetailView+Status.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Status.swift"; sourceTree = "<group>"; };
+		AA097F131548A58E9CA8B495 /* AccountDetailView+Progress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Progress.swift"; sourceTree = "<group>"; };
+		AA10885252EAD2A23957A400 /* AccountDetailView+Activity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Activity.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -309,6 +315,9 @@
 				FEC702E42F3B07EC00B6BC19 /* AddAccountView.swift */,
 				FEC702E52F3B07EC00B6BC19 /* EditAccountView.swift */,
 				FEC702E72F3B07EC00B6BC19 /* ReconcileView.swift */,
+				AA70866B71DF23B90D359F3C /* AccountDetailView+Status.swift */,
+				AA097F131548A58E9CA8B495 /* AccountDetailView+Progress.swift */,
+				AA10885252EAD2A23957A400 /* AccountDetailView+Activity.swift */,
 			);
 			path = Accounts;
 			sourceTree = "<group>";
@@ -678,6 +687,9 @@
 				AACA7A7E4E4CDB933FFDE88F /* InsightsView+Lookup.swift in Sources */,
 				AA568981A4444F5EE8962DA7 /* InsightCards.swift in Sources */,
 				AA31C353F7AF912B4AF4A638 /* PresetSheets.swift in Sources */,
+				AA8DE1F1AA9C216518B70237 /* AccountDetailView+Status.swift in Sources */,
+				AA60811B0C00DCCDBFC36201 /* AccountDetailView+Progress.swift in Sources */,
+				AADA47F3D5F73EE504AA27F2 /* AccountDetailView+Activity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

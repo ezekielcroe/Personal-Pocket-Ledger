@@ -85,6 +85,29 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(Account(name: "g", targetAmount: -5).accountType, .debit)
     }
 
+    @MainActor
+    func testConversionsRemoveTheTargetButKeepTheBalance() {
+        let store = AccountStore()
+        store.addAccount(name: "Trip", initialAmount: 500, targetAmount: 500,
+                         targetDate: Date().addingTimeInterval(86_400 * 90), paymentFrequency: .monthly)
+        store.addAccount(name: "Card", initialAmount: 2500, isCredit: true, targetAmount: 2000,
+                         targetDate: Date().addingTimeInterval(86_400 * 90), paymentFrequency: .monthly)
+        let trip = store.accounts[0].id, card = store.accounts[1].id
+
+        store.convertLimitToDebt(trip) // wrong type: ignored
+        XCTAssertEqual(store.accounts[0].accountType, .goal)
+
+        store.convertGoalToDebit(trip)
+        XCTAssertEqual(store.accounts[0].accountType, .debit)
+        XCTAssertNil(store.accounts[0].targetDate)
+        XCTAssertEqual(store.balance(for: store.accounts[0], transactions: []), 500)
+
+        store.convertLimitToDebt(card)
+        XCTAssertEqual(store.accounts[1].accountType, .debt)
+        XCTAssertNotNil(store.accounts[1].paymentFrequency, "A debt keeps its payment plan")
+        XCTAssertEqual(store.balance(for: store.accounts[1], transactions: []), 2500)
+    }
+
     // MARK: - Plans and Reconciliation
 
     func testInstallmentPlansForGoalsAndDebts() {

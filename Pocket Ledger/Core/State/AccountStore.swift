@@ -356,6 +356,26 @@ class AccountStore: ObservableObject {
         save()
     }
     
+    /// A Goal that has been reached becomes an ordinary Debit account: the
+    /// target and its savings plan are removed. The balance doesn't change.
+    func convertGoalToDebit(_ accountID: UUID) {
+        guard let index = accounts.firstIndex(where: { $0.id == accountID }),
+              accounts[index].accountType == .goal else { return }
+        accounts[index].targetAmount = nil
+        accounts[index].targetDate = nil
+        accounts[index].paymentFrequency = nil
+        save()
+    }
+
+    /// A Limit account that went over its limit becomes a Debt account, which
+    /// blocks new spending until it's paid down. Its payment plan is kept.
+    func convertLimitToDebt(_ accountID: UUID) {
+        guard let index = accounts.firstIndex(where: { $0.id == accountID }),
+              accounts[index].accountType == .limit else { return }
+        accounts[index].targetAmount = nil
+        save()
+    }
+    
     func updateAccountGroup(_ group: AccountGroup) {
         if let index = accountGroups.firstIndex(where: { $0.id == group.id }) {
             accountGroups[index] = group
