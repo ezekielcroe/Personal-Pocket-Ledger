@@ -20,6 +20,8 @@ struct InsightsView: View {
     @State var showingReconcile = false
     @AppStorage("currencySymbol") var currencySymbol: String = "$"
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.scenePhase) var scenePhase
+    @AppStorage("fiscalStartDay") var fiscalStartDay: Int = 1
 
     var result: InsightsResult { viewModel.result }
 
@@ -90,6 +92,12 @@ struct InsightsView: View {
             .onChange(of: transactionStore.remarkBuckets) { _, _ in recalculate() }
             // Reconciling changes verification dates (the trust card).
             .onChange(of: accountStore.accounts)         { _, _ in recalculate() }
+            .onChange(of: accountStore.accountGroups)    { _, _ in recalculate() }
+            .onChange(of: transactionStore.categories)   { _, _ in recalculate() }
+            .onChange(of: fiscalStartDay)                { _, _ in recalculate() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { recalculate() }
+            }
             .onChange(of: viewModel.lookupTerm)          { _, _ in viewModel.refreshLookup() }
             .sheet(isPresented: $showingFilterSheet) {
                 FilterSheet(
@@ -230,6 +238,9 @@ struct InsightsView: View {
     }
 
     func recalculate() {
+        // "This month" means the month it is now, even if the app has been
+        // open since before midnight.
+        viewModel.selectedAnchorDate = Date()
         viewModel.calculate(accountStore: accountStore, transactionStore: transactionStore)
     }
 }
