@@ -341,19 +341,9 @@ struct AddAccountView: View {
             isCredit: isCredit,
             targetAmount: target,
             targetDate: hasTargetDate ? targetDate : nil,
-            paymentFrequency: hasTargetDate ? paymentFrequency : nil
+            paymentFrequency: hasTargetDate ? paymentFrequency : nil,
+            groupIDs: selectedGroupIDs
         )
-        
-        // Add to any selected groups now that the account exists in the store
-        if !selectedGroupIDs.isEmpty,
-           let newAccount = accountStore.accounts.last(where: { $0.name == name }) {
-            for groupID in selectedGroupIDs {
-                if let index = accountStore.accountGroups.firstIndex(where: { $0.id == groupID }) {
-                    accountStore.accountGroups[index].memberIDs.append(newAccount.id)
-                }
-            }
-            accountStore.save()
-        }
         
         dismiss()
     }

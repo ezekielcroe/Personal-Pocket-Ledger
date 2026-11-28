@@ -290,7 +290,8 @@ class AccountStore: ObservableObject {
                     isCredit: Bool = false,
                     targetAmount: Decimal? = nil,
                     targetDate: Date? = nil,
-                    paymentFrequency: PaymentFrequency? = nil) {
+                    paymentFrequency: PaymentFrequency? = nil,
+                    groupIDs: Set<UUID> = []) {
         let account = Account(
             name: name,
             initialAmount: initialAmount,
@@ -300,6 +301,9 @@ class AccountStore: ObservableObject {
             paymentFrequency: paymentFrequency
         )
         accounts.append(account)
+        for index in accountGroups.indices where groupIDs.contains(accountGroups[index].id) {
+            accountGroups[index].memberIDs.append(account.id)
+        }
         recomputeBalances(using: transactionStore?.transactions ?? [])
         save()
     }
@@ -350,6 +354,10 @@ class AccountStore: ObservableObject {
     func deleteAccountGroup(_ group: AccountGroup) {
         if let index = accountGroups.firstIndex(where: { $0.id == group.id }) {
             accountGroups.remove(at: index)
+            // Drop it from any group it was nested in, as deleteAccount does.
+            for i in accountGroups.indices {
+                accountGroups[i].memberIDs.removeAll { $0 == group.id }
+            }
             recomputeBalances(using: transactionStore?.transactions ?? [])
             save()
         }
