@@ -173,8 +173,11 @@ struct PocketLedgerApp: App {
                 
                 Divider()
                 
+                // ⌘A is Select All everywhere else, so it only adds an
+                // account while the Accounts tab is open.
                 Button("Add Account") { showAddAccount = true }
                     .keyboardShortcut("A", modifiers: [.command])
+                    .disabled(selectedTab != 0)
                 
                 Button("Add Group") { showAddGroup = true }
                     .keyboardShortcut("G", modifiers: [.command])

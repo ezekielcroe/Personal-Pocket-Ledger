@@ -831,7 +831,7 @@ struct PowerUserGuideView: View {
                 HotkeyDisplayRow(keys: ["⌘", "4"], action: "Insights tab")
                 HotkeyDisplayRow(keys: ["⌘", "5"], action: "More tab")
                 HotkeyDisplayRow(keys: ["⌘", "T"], action: "New Transaction")
-                HotkeyDisplayRow(keys: ["⌘", "A"], action: "New Account")
+                HotkeyDisplayRow(keys: ["⌘", "A"], action: "New Account (on the Accounts tab)")
                 HotkeyDisplayRow(keys: ["⌘", "G"], action: "New Account Group")
             }
             
