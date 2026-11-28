@@ -83,7 +83,7 @@ struct EditTemplateView: View {
                 
                 if enableReminder {
                     Section {
-                        Text("Pocket Ledger will send a notification: 'Time to record: \(template.name)'")
+                        Text(reminderNote)
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -95,6 +95,14 @@ struct EditTemplateView: View {
                 dismiss()
             }
         }
+    }
+    
+    private var reminderNote: String {
+        var note = "Pocket Ledger will send a notification: 'Time to record: \(template.name)'"
+        if frequency == .monthly && dayOfMonth > 28 {
+            note += ". In months without a \(dayOfMonth)th, it comes on the last day of the month."
+        }
+        return note
     }
     
     private func save() {
