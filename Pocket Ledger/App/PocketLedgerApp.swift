@@ -141,11 +141,17 @@ struct PocketLedgerApp: App {
                 Button("Go to Accounts") { selectedTab = 0 }
                     .keyboardShortcut("1", modifiers: [.command])
                 
-                Button("Go to Groups") { selectedTab = 1 }
+                Button("Go to Transactions") { selectedTab = 1 }
                     .keyboardShortcut("2", modifiers: [.command])
                 
-                Button("Go to Transactions") { selectedTab = 2 }
+                Button("Go to Templates") { selectedTab = 2 }
                     .keyboardShortcut("3", modifiers: [.command])
+                
+                Button("Go to Insights") { selectedTab = 3 }
+                    .keyboardShortcut("4", modifiers: [.command])
+                
+                Button("Go to More") { selectedTab = 4 }
+                    .keyboardShortcut("5", modifiers: [.command])
                 
                 Divider()
                 

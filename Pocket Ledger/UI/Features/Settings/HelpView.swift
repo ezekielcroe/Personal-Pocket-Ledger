@@ -827,6 +827,9 @@ struct PowerUserGuideView: View {
                     footer: Text("Pocket Ledger supports full navigation with hardware keyboards.")) {
                 HotkeyDisplayRow(keys: ["⌘", "1"], action: "Accounts tab")
                 HotkeyDisplayRow(keys: ["⌘", "2"], action: "Transactions tab")
+                HotkeyDisplayRow(keys: ["⌘", "3"], action: "Templates tab")
+                HotkeyDisplayRow(keys: ["⌘", "4"], action: "Insights tab")
+                HotkeyDisplayRow(keys: ["⌘", "5"], action: "More tab")
                 HotkeyDisplayRow(keys: ["⌘", "T"], action: "New Transaction")
                 HotkeyDisplayRow(keys: ["⌘", "A"], action: "New Account")
                 HotkeyDisplayRow(keys: ["⌘", "G"], action: "New Account Group")
