@@ -40,4 +40,66 @@ final class TransactionListTests: XCTestCase {
         XCTAssertEqual(accounts.balances[checking], 100)
         XCTAssertEqual(accounts.balances[savings], 0)
     }
+
+    // MARK: - Grouping
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func at(_ m: Int, _ d: Int, _ h: Int = 12) -> Date {
+        utc.date(from: DateComponents(year: 2026, month: m, day: d, hour: h))!
+    }
+
+    func testTransactionsLandInTheRightSections() {
+        let now = at(11, 28, 18)
+        let account = UUID(), category = UUID()
+        func tx(_ date: Date) -> Transaction {
+            Transaction(type: .outflow, accountID: account, categoryID: category, amount: 1, date: date)
+        }
+        let all = [tx(at(11, 30)), tx(at(11, 28)), tx(at(11, 27)), tx(at(11, 24)), tx(at(11, 2)),
+                   tx(at(10, 15)), tx(at(9, 1, 0)), tx(at(8, 31, 23))]
+
+        let names = TransactionGrouper.groups(for: all, categories: [], accounts: [], searchText: "",
+                                              showsArchived: false, now: now, calendar: utc).map(\.period)
+        XCTAssertEqual(names, [.future, .today, .yesterday, .thisWeek, .thisMonth,
+                               .lastMonth(utc.date(byAdding: .month, value: -1, to: now)!),
+                               .twoMonthsAgo(utc.date(byAdding: .month, value: -2, to: now)!)],
+                       "31 August is archived and hidden")
+
+        let withArchive = TransactionGrouper.groups(for: all, categories: [], accounts: [], searchText: "",
+                                                    showsArchived: true, now: now, calendar: utc)
+        XCTAssertEqual(withArchive.last?.period, .archived)
+        XCTAssertEqual(withArchive.flatMap(\.transactions).count, all.count, "Every transaction is in a section")
+    }
+
+    func testSearchFindsArchivedTransactionsByRemarkCategoryAccountOrAmount() {
+        let now = at(11, 28)
+        let food = Category(name: "Food", type: .outflow)
+        let wallet = Account(name: "Wallet")
+        let old = Transaction(type: .outflow, accountID: wallet.id, categoryID: food.id, amount: 12.5,
+                              date: at(1, 5), remark: "Ramen")
+        func search(_ text: String) -> Int {
+            TransactionGrouper.groups(for: [old], categories: [food], accounts: [wallet], searchText: text,
+                                      showsArchived: false, now: now, calendar: utc)
+                .flatMap(\.transactions).count
+        }
+        XCTAssertEqual(search("ramen"), 1)
+        XCTAssertEqual(search("FOOD"), 1)
+        XCTAssertEqual(search("wall"), 1)
+        XCTAssertEqual(search("12.5"), 1)
+        XCTAssertEqual(search("12"), 1)
+        XCTAssertEqual(search("sushi"), 0)
+    }
+
+    func testNetFlowIgnoresTransfers() {
+        let id = UUID()
+        let group = TransactionGrouper.Group(period: .today, transactions: [
+            Transaction(type: .inflow, accountID: id, categoryID: id, amount: 10),
+            Transaction(type: .outflow, accountID: id, categoryID: id, amount: 4),
+            Transaction(type: .transfer, accountID: id, categoryID: id, amount: 100)])
+        XCTAssertEqual(group.netFlow, 6)
+    }
 }

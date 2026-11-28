@@ -75,6 +75,8 @@
 		AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */; };
 		AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */; };
 		AA8069078EC50C0F6944926B /* DeleteConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */; };
+		AAE4C5461173466869720014 /* SearchField.swift in Sources */ = {isa = PBXBuildFile; fileRef = AACC73ECEF1EF566A5CAE36E /* SearchField.swift */; };
+		AAD3589E57944DE3858DFA46 /* TransactionGrouper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA07F568B4809F69FBF7554C /* TransactionGrouper.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -158,6 +160,8 @@
 		AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveFailureReporter.swift; sourceTree = "<group>"; };
 		AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteConfirmation.swift; sourceTree = "<group>"; };
+		AACC73ECEF1EF566A5CAE36E /* SearchField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchField.swift; sourceTree = "<group>"; };
+		AA07F568B4809F69FBF7554C /* TransactionGrouper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionGrouper.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -262,6 +266,7 @@
 				AAB1AEAD48140019894A5207 /* ExportFile.swift */,
 				AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */,
 				AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */,
+				AACC73ECEF1EF566A5CAE36E /* SearchField.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -404,6 +409,7 @@
 				FE225B913098DB1100348874 /* RemarkMatcher.swift */,
 				AA77CEC0D66985D200CF63E3 /* CSVExporter.swift */,
 				AAD7C66B46500E923724C240 /* BackupService.swift */,
+				AA07F568B4809F69FBF7554C /* TransactionGrouper.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -606,6 +612,8 @@
 				AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */,
 				AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */,
 				AA8069078EC50C0F6944926B /* DeleteConfirmation.swift in Sources */,
+				AAE4C5461173466869720014 /* SearchField.swift in Sources */,
+				AAD3589E57944DE3858DFA46 /* TransactionGrouper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

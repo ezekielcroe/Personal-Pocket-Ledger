@@ -199,26 +199,11 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
     // MARK: - Search Header
     
     private var searchHeader: some View {
-        HStack {
-            Image(systemName: "magnifyingglass")
-                .foregroundColor(.secondary)
-            TextField("Search", text: $searchText)
-                .focused($isSearchFocused)
-                .submitLabel(.done)
-                .onSubmit {
-                    if filteredItems.count == 1 {
-                        selectAndDismiss(filteredItems[0].id)
-                    }
-                }
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
-                }
+        SearchField(prompt: "Search", text: $searchText, focus: $isSearchFocused, submitLabel: .done) {
+            if filteredItems.count == 1 {
+                selectAndDismiss(filteredItems[0].id)
             }
         }
-        .padding(8)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(10)
         .padding()
     }
     

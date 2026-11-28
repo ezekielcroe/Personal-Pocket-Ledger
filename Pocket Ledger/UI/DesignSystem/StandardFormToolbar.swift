@@ -107,16 +107,8 @@ struct FloatingAddButtonModifier: ViewModifier {
         ZStack(alignment: .bottomTrailing) {
             content
             
-            Button(action: action) {
-                Image(systemName: "plus")
-                    .font(.title2.weight(.bold))
-                    .foregroundColor(.white)
-                    .frame(width: 56, height: 56)
-                    .background(Color.blue)
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 4)
-            }
-            .padding()
+            FloatingAddButton(action: action)
+                .padding()
         }
     }
 }

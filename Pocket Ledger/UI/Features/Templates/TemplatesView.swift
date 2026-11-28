@@ -55,15 +55,8 @@ struct TemplatesView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Custom Search Bar
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(.secondary)
-                    TextField("Search templates...", text: $searchText)
-                }
-                .padding(10)
-                .background(Color(UIColor.secondarySystemBackground))
-                .cornerRadius(10)
-                .padding(.horizontal)
+                SearchField(prompt: "Search templates...", text: $searchText)
+                    .padding(.horizontal)
                 .padding(.bottom, 10)
 
                 List {

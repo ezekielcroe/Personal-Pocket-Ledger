@@ -189,27 +189,8 @@ struct TransactionListView: View {
             Divider()
             
             HStack(spacing: 12) {
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(.secondary)
-                    
-                    TextField("Search remarks, categories, accounts, amounts...", text: $searchText)
-                        .focused($isSearchFocused)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    
-                    if !searchText.isEmpty {
-                        Button {
-                            searchText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-                .padding(10)
-                .background(Color(.secondarySystemBackground))
-                .cornerRadius(10)
+                SearchField(prompt: "Search remarks, categories, accounts, amounts...",
+                            text: $searchText, focus: $isSearchFocused)
                 
                 Button("Cancel") {
                     withAnimation {
@@ -520,16 +501,8 @@ struct TransactionListView: View {
     // MARK: - Floating Add Button
     
     private var floatingAddButton: some View {
-        Button {
+        FloatingAddButton(accessibilityLabel: "Add Transaction") {
             globalAddTransactionTrigger = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.bold))
-                .foregroundColor(.white)
-                .frame(width: 56, height: 56)
-                .background(Color.blue)
-                .clipShape(Circle())
-                .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 4)
         }
         .padding()
         .padding(.bottom, 10)
@@ -537,133 +510,22 @@ struct TransactionListView: View {
     
     // MARK: - Async Search & Grouping Logic
     
-    /// Main logic to filter and group transactions off the main thread
+    /// Filters and groups the transactions off the main thread.
     private func updateSearchResults() async {
-        // 1. Capture Data Snapshot (Value Types)
-        // We capture these here so we can pass them into the background sorting
-        // without worrying about MainActor warnings later.
-        let allTransactions = transactionStore.transactions
-        let allCategories = transactionStore.categories
-        let allAccounts = accountStore.accounts
-        let currentSearchText = searchText
-        let isSearchActive = isSearchActive
-        let showArchived = showArchivedTransactions
-        let cutoffDate = archiveCutoffDate
+        let transactions = transactionStore.transactions
+        let categories = transactionStore.categories
+        let accounts = accountStore.accounts
+        let query = isSearchActive ? searchText : ""
+        let showsArchived = showArchivedTransactions
         
-        // 2. Perform Filtering & Grouping in Background
-        let newGroups = await Task.detached(priority: .userInitiated) { () -> [TimeGroup] in
-            
-            // --- Helper: Search Matcher ---
-            func matchesSearch(_ transaction: Transaction, query: String) -> Bool {
-                let lowercasedQuery = query.lowercased()
-                
-                // Remark
-                if transaction.remark.lowercased().contains(lowercasedQuery) { return true }
-                
-                // Category
-                if let category = allCategories.first(where: { $0.id == transaction.categoryID }) {
-                    if category.name.lowercased().contains(lowercasedQuery) { return true }
-                }
-                
-                // Account
-                if let account = allAccounts.first(where: { $0.id == transaction.accountID }) {
-                    if account.name.lowercased().contains(lowercasedQuery) { return true }
-                }
-                
-                // Amount
-                let doubleAmount = NSDecimalNumber(decimal: transaction.amount).doubleValue
-                let amountString = String(format: "%.2f", doubleAmount)
-                if amountString.contains(lowercasedQuery) { return true }
-                
-                let wholeAmount = String(Int(doubleAmount))
-                if wholeAmount == lowercasedQuery || amountString.hasPrefix(lowercasedQuery) { return true }
-                
-                return false
-            }
-            
-            // --- Step A: Filter ---
-            let filtered: [Transaction] = allTransactions.filter { transaction in
-                // 1. Archive Check
-                let isArchived = transaction.date < cutoffDate
-                if !showArchived && isArchived && (!isSearchActive || currentSearchText.isEmpty) {
-                    return false
-                }
-                
-                // 2. Search Check
-                if isSearchActive && !currentSearchText.isEmpty {
-                    return matchesSearch(transaction, query: currentSearchText)
-                }
-                
-                return true
-            }
-            
-            // --- Step B: Sort ---
-            let sorted = filtered.sorted { $0.date > $1.date }
-            
-            // --- Step C: Group ---
-            var groups: [TimeGroup] = []
-            let calendar = Calendar.current
-            let now = Date()
-            
-            // Define time boundaries
-            let startOfToday = calendar.startOfDay(for: now)
-            let startOfYesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday)!
-            let startOfThisWeek = calendar.date(byAdding: .day, value: -7, to: startOfToday)!
-            let startOfThisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? startOfToday
-            
-            let lastMonthDate = calendar.date(byAdding: .month, value: -1, to: now)!
-            let startOfLastMonth = calendar.dateInterval(of: .month, for: lastMonthDate)?.start ?? lastMonthDate
-            let endOfLastMonth = calendar.dateInterval(of: .month, for: lastMonthDate)?.end ?? lastMonthDate
-            
-            let twoMonthsAgoDate = calendar.date(byAdding: .month, value: -2, to: now)!
-            let startOfTwoMonthsAgo = calendar.dateInterval(of: .month, for: twoMonthsAgoDate)?.start ?? twoMonthsAgoDate
-            let endOfTwoMonthsAgo = calendar.dateInterval(of: .month, for: twoMonthsAgoDate)?.end ?? twoMonthsAgoDate
-            
-            var futureTransactions: [Transaction] = []
-            var todayTransactions: [Transaction] = []
-            var yesterdayTransactions: [Transaction] = []
-            var thisWeekTransactions: [Transaction] = []
-            var thisMonthTransactions: [Transaction] = []
-            var lastMonthTransactions: [Transaction] = []
-            var twoMonthsAgoTransactions: [Transaction] = []
-            var archivedTransactions: [Transaction] = []
-            
-            for transaction in sorted {
-                let txDate = transaction.date
-                
-                if txDate > now { futureTransactions.append(transaction) }
-                else if txDate >= startOfToday { todayTransactions.append(transaction) }
-                else if txDate >= startOfYesterday { yesterdayTransactions.append(transaction) }
-                else if txDate >= startOfThisWeek { thisWeekTransactions.append(transaction) }
-                else if txDate >= startOfThisMonth { thisMonthTransactions.append(transaction) }
-                else if txDate >= startOfLastMonth && txDate < endOfLastMonth { lastMonthTransactions.append(transaction) }
-                else if txDate >= startOfTwoMonthsAgo && txDate < endOfTwoMonthsAgo { twoMonthsAgoTransactions.append(transaction) }
-                else { archivedTransactions.append(transaction) }
-            }
-            
-            if !futureTransactions.isEmpty { await groups.append(TimeGroup(period: .future, transactions: futureTransactions)) }
-            if !todayTransactions.isEmpty { await groups.append(TimeGroup(period: .today, transactions: todayTransactions)) }
-            if !yesterdayTransactions.isEmpty { await groups.append(TimeGroup(period: .yesterday, transactions: yesterdayTransactions)) }
-            if !thisWeekTransactions.isEmpty { await groups.append(TimeGroup(period: .thisWeek, transactions: thisWeekTransactions)) }
-            if !thisMonthTransactions.isEmpty { await groups.append(TimeGroup(period: .thisMonth, transactions: thisMonthTransactions)) }
-            if !lastMonthTransactions.isEmpty { await groups.append(TimeGroup(period: .lastMonth(lastMonthDate), transactions: lastMonthTransactions)) }
-            if !twoMonthsAgoTransactions.isEmpty { await groups.append(TimeGroup(period: .twoMonthsAgo(twoMonthsAgoDate), transactions: twoMonthsAgoTransactions)) }
-            
-            // Only add archived group if specifically requested OR we are searching
-            // (If searching, we want to find old transactions too usually)
-            if !archivedTransactions.isEmpty {
-                if showArchived || (isSearchActive && !currentSearchText.isEmpty) {
-                    await groups.append(TimeGroup(period: .archived, transactions: archivedTransactions))
-                }
-            }
-            
-            return groups
+        let newGroups = await Task.detached(priority: .userInitiated) {
+            TransactionGrouper.groups(for: transactions, categories: categories, accounts: accounts,
+                                      searchText: query, showsArchived: showsArchived)
         }.value
         
         // A newer search (or data change) has started; don't overwrite its result.
         guard !Task.isCancelled else { return }
         
-        // 3. Update UI on Main Thread
         withAnimation {
             self.displayedGroups = newGroups
         }
@@ -680,8 +542,7 @@ struct TransactionListView: View {
     /// It has to match those month sections exactly, or transactions between
     /// the two boundaries belong to neither and vanish from the list.
     static func archiveCutoff(now: Date, calendar: Calendar = .current) -> Date {
-        let twoMonthsAgo = calendar.date(byAdding: .month, value: -2, to: now) ?? now
-        return calendar.dateInterval(of: .month, for: twoMonthsAgo)?.start ?? twoMonthsAgo
+        TransactionGrouper.archiveCutoff(now: now, calendar: calendar)
     }
     
     private var hasArchivedTransactions: Bool {
@@ -721,92 +582,7 @@ struct TransactionListView: View {
 // MARK: - Supporting Types
 
 extension TransactionListView {
-    enum TimePeriod: Hashable {
-        case future
-        case today
-        case yesterday
-        case thisWeek           // 2 days ago through 7 days ago
-        case thisMonth          // Earlier this month (after this week)
-        case lastMonth(Date)    // Previous calendar month
-        case twoMonthsAgo(Date) // Two calendar months ago
-        case archived           // 3+ months old
-        
-        var displayName: String {
-            switch self {
-            case .future:
-                return "Upcoming"
-            case .today:
-                return "Today"
-            case .yesterday:
-                return "Yesterday"
-            case .thisWeek:
-                return "This Week"
-            case .thisMonth:
-                return "This Month"
-            case .lastMonth(let date):
-                return Formatters.monthName.string(from: date)
-            case .twoMonthsAgo(let date):
-                return Formatters.monthName.string(from: date)
-            case .archived:
-                return "Archived"
-            }
-        }
-        
-    }
-    
-    struct TimeGroup: Identifiable {
-        let id: TimeGroupID
-        let period: TimePeriod
-        let transactions: [Transaction]
-        
-        var displayName: String {
-            period.displayName
-        }
-        
-        /// Net flow: inflows - outflows (transfers excluded)
-        var netFlow: Decimal {
-            var total: Decimal = 0
-            for tx in transactions {
-                switch tx.type {
-                case .inflow:
-                    total += tx.amount
-                case .outflow:
-                    total -= tx.amount
-                case .transfer:
-                    // Transfers are net-zero, skip
-                    break
-                }
-            }
-            return total
-        }
-        
-        init(period: TimePeriod, transactions: [Transaction]) {
-            self.period = period
-            self.transactions = transactions
-            
-            // Generate unique ID based on period
-            switch period {
-            case .future:
-                self.id = TimeGroupID(value: "future")
-            case .today:
-                self.id = TimeGroupID(value: "today")
-            case .yesterday:
-                self.id = TimeGroupID(value: "yesterday")
-            case .thisWeek:
-                self.id = TimeGroupID(value: "thisWeek")
-            case .thisMonth:
-                self.id = TimeGroupID(value: "thisMonth")
-            case .lastMonth(let date):
-                self.id = TimeGroupID(value: "lastMonth-\(Formatters.yearMonthKey.string(from: date))")
-            case .twoMonthsAgo(let date):
-                self.id = TimeGroupID(value: "twoMonthsAgo-\(Formatters.yearMonthKey.string(from: date))")
-            case .archived:
-                self.id = TimeGroupID(value: "archived")
-            }
-        }
-    }
-    
-    struct TimeGroupID: Hashable {
-        let value: String
-    }
+    typealias TimePeriod = TransactionGrouper.Period
+    typealias TimeGroup = TransactionGrouper.Group
+    typealias TimeGroupID = TransactionGrouper.GroupID
 }
