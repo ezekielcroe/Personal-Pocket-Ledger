@@ -47,6 +47,19 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(FinancialCalculator.balance(for: account, in: history), 1)
     }
 
+    @MainActor
+    func testStoreBalanceUsesCacheForStoredAccountAndComputesForEdits() {
+        let store = AccountStore()
+        store.addAccount(name: "Checking", initialAmount: 100)
+        var account = store.accounts[0]
+        let history = [tx(.inflow, 25, account: account.id)]
+        store.recomputeBalances(using: history)
+        XCTAssertEqual(store.balance(for: account, transactions: history), 125)
+
+        account.initialAmount = 0 // an unsaved edit
+        XCTAssertEqual(store.balance(for: account, transactions: history), 25)
+    }
+
     // MARK: - Account Types
 
     func testAccountTypeFromCreditFlagAndTarget() {

@@ -369,10 +369,14 @@ class AccountStore: ObservableObject {
     // MARK: - Account Balance
     // =========================================================
     
-    /// Direct calculation — retained for use in detail views and reconciliation where
-    /// the full transaction list is already available at the call site.
+    /// The account's balance. Uses the cached value when `account` is the
+    /// stored account (the cache is refreshed on every change); computes it
+    /// for an edited copy, whose figures may differ.
     func balance(for account: Account, transactions: [Transaction]) -> Decimal {
-        FinancialCalculator.balance(for: account, in: transactions)
+        if let cached = balances[account.id], accounts.contains(account) {
+            return cached
+        }
+        return FinancialCalculator.balance(for: account, in: transactions)
     }
 
     func groupBalance(_ group: AccountGroup, transactions: [Transaction]) -> Decimal {
