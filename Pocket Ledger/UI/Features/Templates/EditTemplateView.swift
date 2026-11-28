@@ -89,11 +89,11 @@ struct EditTemplateView: View {
                     }
                 }
             }
-            .formToolbar(title: "Edit Template") {
-                save()
-            } onCancel: {
-                dismiss()
-            }
+            .formToolbar(title: "Edit Template",
+                         canSave: !template.name.trimmedName.isEmpty,
+                         onSave: { save() },
+                         onCancel: { dismiss() },
+                         disabledReason: "Enter a name")
         }
     }
     

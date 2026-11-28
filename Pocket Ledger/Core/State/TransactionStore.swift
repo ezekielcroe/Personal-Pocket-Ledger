@@ -277,6 +277,8 @@ class TransactionStore: ObservableObject {
     
     /// Adds a new bucket or updates an existing one (matched by id).
     func saveBucket(_ bucket: RemarkBucket) {
+        var bucket = bucket
+        bucket.name = bucket.name.trimmedName
         if let index = remarkBuckets.firstIndex(where: { $0.id == bucket.id }) {
             remarkBuckets[index] = bucket
         } else {
@@ -296,6 +298,8 @@ class TransactionStore: ObservableObject {
     // =========================================================
     
     func savePreset(_ preset: InsightPreset) {
+        var preset = preset
+        preset.name = preset.name.trimmedName
         if let index = insightPresets.firstIndex(where: { $0.id == preset.id }) {
             insightPresets[index] = preset
         } else {
@@ -321,7 +325,7 @@ class TransactionStore: ObservableObject {
                          isOutlier: Bool = false,
                          transferTargetAccountID: UUID? = nil,
                          remark: String = "") {
-            let template = TransactionTemplate(name: name,
+            let template = TransactionTemplate(name: name.trimmedName,
                                                type: type,
                                                accountID: accountID,
                                                categoryID: categoryID,
@@ -337,6 +341,7 @@ class TransactionStore: ObservableObject {
             if let index = templates.firstIndex(where: { $0.id == template.id }) {
                 let oldTemplate = templates[index]
                 templates[index] = template
+                templates[index].name = template.name.trimmedName
                 
                 // If a reminder was removed, immediately cancel that specific notification
                 // as a direct safety net (don't rely solely on the batch update).
@@ -373,16 +378,16 @@ class TransactionStore: ObservableObject {
     // =========================================================
     
     func addCategory(name: String, type: CategoryType, emoji: String) {
-        let category = Category(name: name, type: type, emoji: emoji)
+        let category = Category(name: name.trimmedName, type: type, emoji: emoji.trimmedName)
         categories.append(category)
         save()
     }
 
     func updateCategory(id: UUID, name: String, type: CategoryType, emoji: String) {
         if let index = categories.firstIndex(where: { $0.id == id }), !categories[index].isSystemCategory {
-            categories[index].name  = name
+            categories[index].name  = name.trimmedName
             categories[index].type  = type
-            categories[index].emoji = emoji
+            categories[index].emoji = emoji.trimmedName
             save()
         }
     }

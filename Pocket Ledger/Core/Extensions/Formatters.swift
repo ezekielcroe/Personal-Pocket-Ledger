@@ -33,3 +33,8 @@ struct Formatters {
             return "\(startStr) – \(endStr)"
         }
 }
+
+nonisolated extension String {
+    /// A name as typed, without leading or trailing spaces and new lines.
+    var trimmedName: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}

@@ -116,7 +116,7 @@ class AccountStore: ObservableObject {
         saveImmediately()
         transactionStore.saveImmediately()
         
-        let newBook = BookMetadata(name: name)
+        let newBook = BookMetadata(name: name.trimmedName)
         availableBooks.append(newBook)
         
         Task {
@@ -139,10 +139,10 @@ class AccountStore: ObservableObject {
     func renameBook(_ book: BookMetadata, to newName: String) {
         guard let index = availableBooks.firstIndex(where: { $0.id == book.id }) else { return }
         
-        availableBooks[index].name = newName
+        availableBooks[index].name = newName.trimmedName
         
         if activeBook?.id == book.id {
-            activeBook?.name = newName
+            activeBook?.name = newName.trimmedName
         }
         
         saveBookIndex(syncing: book.id)
@@ -306,7 +306,7 @@ class AccountStore: ObservableObject {
                     paymentFrequency: PaymentFrequency? = nil,
                     groupIDs: Set<UUID> = []) {
         let account = Account(
-            name: name,
+            name: name.trimmedName,
             initialAmount: initialAmount,
             isCredit: isCredit,
             targetAmount: targetAmount,
@@ -322,7 +322,7 @@ class AccountStore: ObservableObject {
     }
     
     func addAccountGroup(name: String, memberIDs: [UUID]) {
-        let group = AccountGroup(name: name, memberIDs: memberIDs)
+        let group = AccountGroup(name: name.trimmedName, memberIDs: memberIDs)
         accountGroups.append(group)
         recomputeBalances(using: transactionStore?.transactions ?? [])
         save()
@@ -335,7 +335,7 @@ class AccountStore: ObservableObject {
                        targetDate: Date? = nil,
                        paymentFrequency: PaymentFrequency? = nil) {
         if let index = accounts.firstIndex(where: { $0.id == id }) {
-            accounts[index].name = name
+            accounts[index].name = name.trimmedName
             accounts[index].initialAmount = initialAmount
             accounts[index].targetAmount = targetAmount
             accounts[index].targetDate = targetDate
@@ -359,6 +359,7 @@ class AccountStore: ObservableObject {
     func updateAccountGroup(_ group: AccountGroup) {
         if let index = accountGroups.firstIndex(where: { $0.id == group.id }) {
             accountGroups[index] = group
+            accountGroups[index].name = group.name.trimmedName
             recomputeBalances(using: transactionStore?.transactions ?? [])
             save()
         }

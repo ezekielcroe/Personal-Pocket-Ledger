@@ -323,6 +323,7 @@ struct AddTransactionView: View {
             .alert("Save Template", isPresented: $isShowingTemplateSheet) {
                 TextField("Template Name", text: $templateName)
                 Button("Save") { saveTemplate() }
+                    .disabled(templateName.trimmedName.isEmpty)
                 Button("Cancel", role: .cancel) { }
             } message: {
                 Text("Enter a name for this template.")

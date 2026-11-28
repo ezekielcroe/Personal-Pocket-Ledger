@@ -148,6 +148,22 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(store.groupBalances[group.id], 250, "Cached group total refreshes immediately")
     }
 
+    // MARK: - Names
+
+    @MainActor
+    func testNamesAreTrimmedWhenSaved() {
+        let accounts = AccountStore(), transactions = TransactionStore()
+        accounts.addAccount(name: "  Cash \n", initialAmount: 0)
+        accounts.addAccountGroup(name: " Everyday", memberIDs: [])
+        transactions.addCategory(name: "Pets  ", type: .outflow, emoji: " 🐶 ")
+        transactions.addTemplate(name: "\tRent", type: .outflow)
+        XCTAssertEqual(accounts.accounts[0].name, "Cash")
+        XCTAssertEqual(accounts.accountGroups[0].name, "Everyday")
+        XCTAssertEqual(transactions.categories[0].name, "Pets")
+        XCTAssertEqual(transactions.categories[0].emoji, "🐶")
+        XCTAssertEqual(transactions.templates[0].name, "Rent")
+    }
+
     // MARK: - Erase
 
     @MainActor
