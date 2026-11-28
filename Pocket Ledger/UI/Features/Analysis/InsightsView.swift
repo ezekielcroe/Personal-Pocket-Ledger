@@ -481,10 +481,17 @@ struct InsightsView: View {
                 .fixedSize()
             }
 
-            RemarkTrendChart(points: result.trend, currencySymbol: currencySymbol, typical: result.trendTypical)
-                .frame(height: 150)
+            if result.trend.allSatisfy({ $0.amount == 0 }) {
+                Text("No \(viewModel.showsSpending ? "spending" : "income") in the \(viewModel.periodNoun)s shown")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 150)
+            } else {
+                RemarkTrendChart(points: result.trend, currencySymbol: currencySymbol, typical: result.trendTypical)
+                    .frame(height: 150)
+            }
 
-            if let typical = result.trendTypical {
+            if let typical = result.trendTypical, result.trend.contains(where: { $0.amount != 0 }) {
                 Text("Dashed line: your typical \(viewModel.periodNoun), \(typical.formattedCurrency(symbol: currencySymbol)) (average of the earlier \(viewModel.periodNoun)s shown). The lighter bar is still in progress.")
                     .font(.caption2)
                     .foregroundColor(.secondary)
