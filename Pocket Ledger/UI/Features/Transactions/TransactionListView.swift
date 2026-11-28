@@ -599,6 +599,9 @@ struct TransactionListView: View {
             return groups
         }.value
         
+        // A newer search (or data change) has started; don't overwrite its result.
+        guard !Task.isCancelled else { return }
+        
         // 3. Update UI on Main Thread
         withAnimation {
             self.displayedGroups = newGroups
@@ -607,9 +610,17 @@ struct TransactionListView: View {
     
     // MARK: - Temporal Grouping Helpers
     
-    /// Archive cutoff: 3 months ago
     private var archiveCutoffDate: Date {
-        Calendar.current.date(byAdding: .month, value: -3, to: Date()) ?? Date.distantPast
+        Self.archiveCutoff(now: Date())
+    }
+    
+    /// Transactions before this are "Archived": anything older than the
+    /// three calendar months the list shows (this month and the two before).
+    /// It has to match those month sections exactly, or transactions between
+    /// the two boundaries belong to neither and vanish from the list.
+    static func archiveCutoff(now: Date, calendar: Calendar = .current) -> Date {
+        let twoMonthsAgo = calendar.date(byAdding: .month, value: -2, to: now) ?? now
+        return calendar.dateInterval(of: .month, for: twoMonthsAgo)?.start ?? twoMonthsAgo
     }
     
     private var hasArchivedTransactions: Bool {
@@ -639,22 +650,8 @@ struct TransactionListView: View {
 
     private func deleteSelectedTransactions() {
         withAnimation {
-            // Include linked transactions in selection
-            var idsToDelete = selection
-            
-            for id in selection {
-                if let tx = transactionStore.transactions.first(where: { $0.id == id }),
-                   let linkedID = tx.linkedTransactionID,
-                   let linkedTx = transactionStore.transactions.first(where: { $0.id == linkedID }) {
-                    idsToDelete.insert(linkedTx.id)
-                }
-            }
-            
-            transactionStore.transactions.removeAll { transaction in
-                idsToDelete.contains(transaction.id)
-            }
-            
-            transactionStore.save()
+            // The store also removes linked transfer legs and refreshes balances.
+            transactionStore.deleteTransactions(withIDs: selection)
             selection.removeAll()
             isEditMode = false
         }
