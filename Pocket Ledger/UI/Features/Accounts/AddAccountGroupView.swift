@@ -331,12 +331,21 @@ struct AddAccountGroupView: View {
     private func saveGroup() {
         if var group = groupToEdit {
             group.name = name
-            group.memberIDs = Array(selectedMemberIDs)
+            group.memberIDs = orderedMemberIDs(keepingOrderOf: group.memberIDs)
             accountStore.updateAccountGroup(group)
         } else {
-            accountStore.addAccountGroup(name: name, memberIDs: Array(selectedMemberIDs))
+            accountStore.addAccountGroup(name: name, memberIDs: orderedMemberIDs(keepingOrderOf: []))
         }
         dismiss()
+    }
+    
+    /// The selected members in a stable order: existing members keep their
+    /// place and new ones follow. (A Set has no order, so converting it
+    /// directly reshuffled members on every save.)
+    private func orderedMemberIDs(keepingOrderOf existing: [UUID]) -> [UUID] {
+        let kept = existing.filter { selectedMemberIDs.contains($0) }
+        let added = selectedMemberIDs.subtracting(kept).sorted { $0.uuidString < $1.uuidString }
+        return kept + added
     }
     
     // MARK: - Styling Helpers
