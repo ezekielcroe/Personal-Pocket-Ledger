@@ -102,18 +102,26 @@ nonisolated struct CSVExporter {
         var value = amount
         var rounded = Decimal()
         NSDecimalRound(&rounded, &value, 2, .bankers)
+        return amountFormatter.string(from: rounded as NSDecimalNumber) ?? "\(rounded)"
+    }
+
+    static func dateString(_ date: Date) -> String {
+        dateFormatter.string(from: date)
+    }
+
+    private static let amountFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
         formatter.minimumIntegerDigits = 1
-        return formatter.string(from: rounded as NSDecimalNumber) ?? "\(rounded)"
-    }
+        return formatter
+    }()
 
-    static func dateString(_ date: Date) -> String {
+    private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
-    }
+        return formatter
+    }()
 }

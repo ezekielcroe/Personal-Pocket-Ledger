@@ -156,21 +156,9 @@ struct AccountGroupDetailView: View {
     }
     
     private func calculateGroupMonthlyTotals() -> (inflow: Decimal, outflow: Decimal) {
-        let ids = accountStore.allAccountIDs(in: liveGroup)
-        let transactions = transactionStore.transactions.filter { ids.contains($0.accountID) }
-        let range = getCurrentFiscalRange()
-        let filtered = transactions.filter { $0.date >= range.start && $0.date <= range.end }
-        return (filtered.filter { $0.type == .inflow }.reduce(0) { $0 + $1.amount },
-                filtered.filter { $0.type == .outflow }.reduce(0) { $0 + $1.amount })
-    }
-
-    private func getCurrentFiscalRange() -> (start: Date, end: Date) {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.year, .month], from: Date())
-        var start = calendar.date(from: DateComponents(year: components.year, month: components.month, day: fiscalStartDay)) ?? Date()
-        if Date() < start { start = calendar.date(byAdding: .month, value: -1, to: start) ?? start }
-        let end = calendar.date(byAdding: .month, value: 1, to: start)?.addingTimeInterval(-1) ?? Date()
-        return (start, end)
+        let ids = Set(accountStore.allAccountIDs(in: liveGroup))
+        return FinancialCalculator.flows(of: transactionStore.transactions.filter { ids.contains($0.accountID) },
+                                         in: TimeRange.currentFiscalMonth(fiscalStartDay: fiscalStartDay))
     }
 }
 

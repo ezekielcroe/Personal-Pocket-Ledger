@@ -58,3 +58,13 @@ extension Account {
         }
     }
 }
+
+extension ReconciliationFreshness {
+    var color: Color {
+        switch self {
+        case .fresh:   return .green
+        case .stale:   return .yellow
+        case .overdue: return .red
+        }
+    }
+}

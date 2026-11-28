@@ -73,7 +73,6 @@ struct ContentView: View {
                 
         .sheet(item: $pendingTemplate) { template in
             AddTransactionView(initialType: template.type, template: template)
-                .environmentObject(transactionStore)
         }
     }
     

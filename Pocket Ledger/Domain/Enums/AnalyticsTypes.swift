@@ -20,6 +20,12 @@ enum TimeRange: String, CaseIterable, Identifiable, Hashable {
     
     var id: String { rawValue }
     
+    /// The fiscal month containing `now`. Its end is the first moment of
+    /// the next fiscal month.
+    static func currentFiscalMonth(fiscalStartDay: Int, now: Date = Date()) -> DateInterval {
+        TimeRange.thisMonth.dateInterval(relativeTo: now, fiscalStartDay: fiscalStartDay, offset: 0)
+    }
+    
     /// Returns the DateInterval for this range, shifted by `offset` periods.
     ///
     /// - Parameters:

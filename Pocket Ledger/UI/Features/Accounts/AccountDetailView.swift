@@ -286,19 +286,11 @@ struct AccountDetailView: View {
     // MARK: - Reconciliation Logic
     
     private var daysSinceReconciliation: Int? {
-        guard let date = liveAccount.lastReconciledDate else { return nil }
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: date)
-        let end = calendar.startOfDay(for: Date())
-        return calendar.dateComponents([.day], from: start, to: end).day
+        liveAccount.daysSinceReconciled()
     }
     
     private var reconciliationColor: Color {
-        guard let days = daysSinceReconciliation else { return .red } // Never reconciled
-        
-        if days < 7 { return .green }      // Fresh
-        if days < 30 { return .yellow }    // Stale
-        return .red                        // Overdue
+        liveAccount.reconciliationFreshness().color
     }
     
     private var reconciliationTitle: String {
@@ -484,7 +476,7 @@ struct AccountDetailView: View {
                             HStack {
                                 Text("Payments Remaining")
                                 Spacer()
-                                Text("\(installment.periodsRemaining)")
+                                Text("\(installment.periods)")
                                     .fontWeight(.semibold)
                             }
                             
@@ -839,42 +831,16 @@ struct AccountDetailView: View {
         }
     
     // MARK: - Installment Calculation
-        
-        private func calculateInstallment() -> (periodsRemaining: Int, amountPerPeriod: Decimal)? {
-            guard let targetDate = liveAccount.targetDate,
-                  let frequency = liveAccount.paymentFrequency else {
-                return nil
-            }
-            
-            let today = Date()
-            // Simple comparison; for exact day logic you might want Calendar calls
-            guard targetDate > today else { return nil }
-            
-            let periodsRemaining = frequency.periodsBetween(from: today, to: targetDate)
-            guard periodsRemaining > 0 else { return nil }
-            
-            let current = accountStore.balance(for: liveAccount, transactions: transactionStore.transactions)
-            let remaining: Decimal
-            
-            switch liveAccount.accountType {
-            case .goal:
-                if let target = liveAccount.targetAmount {
-                    remaining = max(target - current, 0)
-                } else {
-                    return nil
-                }
-                
-            case .debt:
-                remaining = max(current, 0)
-                
-            default:
-                return nil
-            }
-            
-            // Decimal Division
-            let amountPerPeriod = remaining / Decimal(periodsRemaining)
-            return (periodsRemaining, amountPerPeriod)
+    
+    private func calculateInstallment() -> InstallmentPlan? {
+        guard let targetDate = liveAccount.targetDate, let frequency = liveAccount.paymentFrequency else {
+            return nil
         }
+        return Account.installmentPlan(
+            type: liveAccount.accountType,
+            balance: accountStore.balance(for: liveAccount, transactions: transactionStore.transactions),
+            target: liveAccount.targetAmount, frequency: frequency, targetDate: targetDate)
+    }
     
     // MARK: - View Helpers
     
@@ -889,50 +855,17 @@ struct AccountDetailView: View {
         }
     }
 
-    private func formatFiscalRange(_ range: (start: Date, end: Date)) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d, yyyy"
-        return "\(formatter.string(from: range.start)) - \(formatter.string(from: range.end))"
+    private func formatFiscalRange(_ range: DateInterval) -> String {
+        Formatters.formatInterval(range)
     }
     
     private func calculateCurrentMonthTotals() -> (inflow: Decimal, outflow: Decimal) {
-        let range = getCurrentFiscalRange()
-        let accountTransactions = transactionStore.transactions
-            .filter { $0.accountID == liveAccount.id }
-        
-        let thisMonthTransactions = accountTransactions.filter {
-            $0.date >= range.start && $0.date <= range.end
-        }
-        
-        let inflow = thisMonthTransactions
-            .filter { $0.type == .inflow }
-            .reduce(0) { $0 + $1.amount }
-            
-        let outflow = thisMonthTransactions
-            .filter { $0.type == .outflow }
-            .reduce(0) { $0 + $1.amount }
-            
-        return (inflow, outflow)
+        FinancialCalculator.flows(of: transactionStore.transactions.filter { $0.accountID == liveAccount.id },
+                                  in: getCurrentFiscalRange())
     }
 
-    private func getCurrentFiscalRange() -> (start: Date, end: Date) {
-        let now = Date()
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.year, .month], from: now)
-        
-        var startComponents = DateComponents()
-        startComponents.year = components.year
-        startComponents.month = components.month
-        startComponents.day = fiscalStartDay
-        
-        var start = calendar.date(from: startComponents) ?? now
-        
-        if now < start {
-            start = calendar.date(byAdding: .month, value: -1, to: start) ?? start
-        }
-        
-        let end = calendar.date(byAdding: .month, value: 1, to: start)?.addingTimeInterval(-1) ?? now
-        return (start, end)
+    private func getCurrentFiscalRange() -> DateInterval {
+        TimeRange.currentFiscalMonth(fiscalStartDay: fiscalStartDay)
     }
     
     // MARK: - Account State Transitions

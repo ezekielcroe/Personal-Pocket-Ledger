@@ -257,12 +257,9 @@ struct AccountsListView: View {
         }
         .sheet(item: $accountToEdit) { account in
             EditAccountView(account: account)
-                .environmentObject(store)
         }
         .sheet(item: $groupToEdit) { group in
             AddAccountGroupView(groupToEdit: group)
-                .environmentObject(store)
-                .environmentObject(transactionStore)
         }
         .sheet(isPresented: $showingReconcileSheet) {
             NavigationStack {
@@ -273,8 +270,6 @@ struct AccountsListView: View {
                         }
                     }
             }
-            .environmentObject(store)
-            .environmentObject(transactionStore)
         }
     }
     
@@ -386,17 +381,9 @@ struct AccountRow: View {
     }
     
     // MARK: - Reconciliation Logic
+    /// No dot until the account has been reconciled once.
     private var reconciliationColor: Color? {
-        guard let date = account.lastReconciledDate else { return nil }
-        
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: date)
-        let end = calendar.startOfDay(for: Date())
-        let days = calendar.dateComponents([.day], from: start, to: end).day ?? 0
-        
-        if days < 7 { return .green }
-        if days < 30 { return .yellow }
-        return .red
+        account.lastReconciledDate == nil ? nil : account.reconciliationFreshness().color
     }
     
     // MARK: - Balance View

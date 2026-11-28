@@ -141,15 +141,12 @@ struct TransactionListView: View {
             // Sheets
             .sheet(isPresented: $globalAddTransactionTrigger) {
                 AddTransactionView()
-                    .environmentObject(transactionStore)
             }
             .sheet(item: $transactionToEdit) { transaction in
                 AddTransactionView(editingTransaction: transaction)
-                    .environmentObject(transactionStore)
             }
             .sheet(item: $transactionToDuplicate) { transaction in
                 AddTransactionView(duplicatingTransaction: transaction)
-                    .environmentObject(transactionStore)
             }
             // MARK: - ASYNC SEARCH TRIGGERS
             // Re-filter as the search text changes, after a short pause while typing.
@@ -396,7 +393,6 @@ struct TransactionListView: View {
     @ViewBuilder
     private func editModeRow(for transaction: Transaction) -> some View {
         TransactionRow(transaction: transaction)
-            .environmentObject(transactionStore)
             .tag(transaction.id)
             .swipeActions(edge: .leading) {
                 Button {
@@ -426,7 +422,6 @@ struct TransactionListView: View {
         } label: {
             HStack {
                 TransactionRow(transaction: transaction)
-                    .environmentObject(transactionStore)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
@@ -737,9 +732,6 @@ extension TransactionListView {
         case archived           // 3+ months old
         
         var displayName: String {
-            let monthFormatter = DateFormatter()
-            monthFormatter.dateFormat = "MMMM"
-            
             switch self {
             case .future:
                 return "Upcoming"
@@ -752,9 +744,9 @@ extension TransactionListView {
             case .thisMonth:
                 return "This Month"
             case .lastMonth(let date):
-                return monthFormatter.string(from: date)
+                return Formatters.monthName.string(from: date)
             case .twoMonthsAgo(let date):
-                return monthFormatter.string(from: date)
+                return Formatters.monthName.string(from: date)
             case .archived:
                 return "Archived"
             }
@@ -805,13 +797,9 @@ extension TransactionListView {
             case .thisMonth:
                 self.id = TimeGroupID(value: "thisMonth")
             case .lastMonth(let date):
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM"
-                self.id = TimeGroupID(value: "lastMonth-\(formatter.string(from: date))")
+                self.id = TimeGroupID(value: "lastMonth-\(Formatters.yearMonthKey.string(from: date))")
             case .twoMonthsAgo(let date):
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM"
-                self.id = TimeGroupID(value: "twoMonthsAgo-\(formatter.string(from: date))")
+                self.id = TimeGroupID(value: "twoMonthsAgo-\(Formatters.yearMonthKey.string(from: date))")
             case .archived:
                 self.id = TimeGroupID(value: "archived")
             }

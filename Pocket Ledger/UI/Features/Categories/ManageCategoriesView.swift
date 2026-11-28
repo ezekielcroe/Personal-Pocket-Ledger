@@ -91,10 +91,10 @@ struct ManageCategoriesView: View {
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
             .navigationTitle("Categories")
             .sheet(isPresented: $showingAddSheet) {
-                AddCategoryView().environmentObject(transactionStore)
+                AddCategoryView()
             }
             .sheet(item: $categoryToEdit) { category in
-                EditCategoryView(category: category).environmentObject(transactionStore)
+                EditCategoryView(category: category)
             }
             .floatingAddButton {
                 showingAddSheet = true

@@ -256,35 +256,12 @@ struct AddAccountView: View {
     
     // MARK: - Calculations
     
-    private func calculatePreview() -> (periods: Int, amountPerPeriod: Decimal)? {
+    private func calculatePreview() -> InstallmentPlan? {
         guard hasTargetDate else { return nil }
-        
-        let initial = MathParser.calculate(initialAmountString)
-        let target = MathParser.calculate(targetAmountString)
-        
-        let today = Date()
-        guard targetDate > today else { return nil }
-        
-        let periods = paymentFrequency.periodsBetween(from: today, to: targetDate)
-        guard periods > 0 else { return nil }
-        
-        let remaining: Decimal
-        
-        if isCredit {
-            if target > 0 {
-                // Limit account: No installment calculation needed
-                return nil
-            } else {
-                // Debt account: Calculate payoff amount
-                remaining = max(initial, 0)
-            }
-        } else {
-            // Goal account: Calculate savings needed
-            remaining = max(target - initial, 0)
-        }
-        
-        let amountPerPeriod = remaining / Decimal(periods)
-        return (periods, amountPerPeriod)
+        return Account.installmentPlan(type: accountType,
+                                       balance: MathParser.calculate(initialAmountString),
+                                       target: MathParser.calculate(targetAmountString),
+                                       frequency: paymentFrequency, targetDate: targetDate)
     }
     
     // MARK: - Actions

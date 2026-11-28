@@ -113,11 +113,9 @@ struct TemplatesView: View {
             // Sheets
             .sheet(item: $selectedTemplate) { template in
                 AddTransactionView(initialType: template.type, template: template)
-                    .environmentObject(transactionStore)
             }
             .sheet(item: $templateToEdit) { template in
                 EditTemplateView(template: template)
-                    .environmentObject(transactionStore)
             }
             .confirmingDeletion(of: $templateToDelete) { template in
                 "Delete “\(template.name)”?"

@@ -28,20 +28,10 @@ struct EditAccountView: View {
         self.account = account
         _name = State(initialValue: account.name)
         
-        // Use a standardized decimal formatter for consistency
-        let formatter = NumberFormatter()
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        formatter.numberStyle = .none
-
-        // Initialize initialAmountString
-        let initialValue = formatter.string(from: account.initialAmount as NSDecimalNumber) ?? "0.00"
-        _initialAmountString = State(initialValue: initialValue)
+        _initialAmountString = State(initialValue: Formatters.plainAmount(account.initialAmount))
         
-        // Initialize targetAmountString
         if let target = account.targetAmount {
-            let targetValue = formatter.string(from: target as NSDecimalNumber) ?? ""
-            _targetAmountString = State(initialValue: targetValue)
+            _targetAmountString = State(initialValue: Formatters.plainAmount(target))
         } else {
             _targetAmountString = State(initialValue: "")
         }
@@ -318,33 +308,13 @@ struct EditAccountView: View {
     
     // MARK: - Calculations
     
-    private func calculatePreview() -> (periods: Int, amountPerPeriod: Decimal)? {
+    private func calculatePreview() -> InstallmentPlan? {
         guard hasTargetDate else { return nil }
-        
-        let current = accountStore.balance(for: account, transactions: transactionStore.transactions)
-        let target = MathParser.calculate(targetAmountString)
-        
-        let today = Date()
-        guard targetDate > today else { return nil }
-        
-        let periods = paymentFrequency.periodsBetween(from: today, to: targetDate)
-        guard periods > 0 else { return nil }
-        
-        let remaining: Decimal
-        
-        switch account.accountType {
-        case .goal:
-            // Calculate savings needed
-            remaining = max(target - current, Decimal.zero)
-        case .debt:
-            // Calculate payoff amount
-            remaining = max(current, Decimal.zero)
-        default:
-            return nil
-        }
-        
-        let amountPerPeriod = remaining / Decimal(periods)
-        return (periods, amountPerPeriod)
+        return Account.installmentPlan(
+            type: account.accountType,
+            balance: accountStore.balance(for: account, transactions: transactionStore.transactions),
+            target: MathParser.calculate(targetAmountString),
+            frequency: paymentFrequency, targetDate: targetDate)
     }
     
     // MARK: - Actions

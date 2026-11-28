@@ -60,6 +60,19 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(store.balance(for: account, transactions: history), 25)
     }
 
+    func testMonthlyAveragesSpreadOverTheActiveMonths() {
+        let account = Account(name: "Cash")
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let history = [Transaction(type: .outflow, accountID: account.id, categoryID: UUID(), amount: 30, date: start),
+                       Transaction(type: .outflow, accountID: account.id, categoryID: UUID(), amount: 30,
+                                   date: start.addingTimeInterval(59 * 86_400))]
+        let stats = FinancialCalculator.stats(for: account, in: history)
+        XCTAssertEqual(stats.totalOutflow, 60)
+        XCTAssertEqual(stats.monthlyOutflow, 30, "60 days is two months")
+        XCTAssertEqual(FinancialCalculator.stats(for: account, in: [history[0]]).monthlyOutflow, 30,
+                       "Less than a month counts as one")
+    }
+
     // MARK: - Account Types
 
     func testAccountTypeFromCreditFlagAndTarget() {
@@ -70,6 +83,47 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(Account(name: "e", isCredit: true, targetAmount: 0).accountType, .debt)
         XCTAssertEqual(Account(name: "f", targetAmount: 0).accountType, .debit)
         XCTAssertEqual(Account(name: "g", targetAmount: -5).accountType, .debit)
+    }
+
+    // MARK: - Plans and Reconciliation
+
+    func testInstallmentPlansForGoalsAndDebts() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let inSixMonths = Calendar.current.date(byAdding: .month, value: 6, to: now)!
+        let goal = Account.installmentPlan(type: .goal, balance: 400, target: 1000,
+                                           frequency: .monthly, targetDate: inSixMonths, now: now)
+        XCTAssertEqual(goal, InstallmentPlan(periods: 6, amountPerPeriod: 100))
+        let debt = Account.installmentPlan(type: .debt, balance: 1200, target: 0,
+                                           frequency: .monthly, targetDate: inSixMonths, now: now)
+        XCTAssertEqual(debt?.amountPerPeriod, 200)
+        XCTAssertNil(Account.installmentPlan(type: .limit, balance: 0, target: 500,
+                                             frequency: .monthly, targetDate: inSixMonths, now: now))
+        XCTAssertNil(Account.installmentPlan(type: .goal, balance: 0, target: 500,
+                                             frequency: .monthly, targetDate: now.addingTimeInterval(-1), now: now),
+                     "A date in the past has no plan")
+    }
+
+    func testReconciliationFreshness() {
+        let now = Date()
+        var account = Account(name: "Checking")
+        XCTAssertEqual(account.reconciliationFreshness(now: now), .overdue, "Never reconciled")
+        account.lastReconciledDate = now.addingTimeInterval(-2 * 86_400)
+        XCTAssertEqual(account.reconciliationFreshness(now: now), .fresh)
+        account.lastReconciledDate = now.addingTimeInterval(-10 * 86_400)
+        XCTAssertEqual(account.reconciliationFreshness(now: now), .stale)
+        account.lastReconciledDate = now.addingTimeInterval(-40 * 86_400)
+        XCTAssertEqual(account.reconciliationFreshness(now: now), .overdue)
+    }
+
+    func testFlowsCountTheFiscalMonthOnly() {
+        let month = DateInterval(start: Date(timeIntervalSince1970: 0), duration: 30 * 86_400)
+        let id = UUID()
+        let history = [Transaction(type: .inflow, accountID: id, categoryID: UUID(), amount: 5, date: month.start),
+                       Transaction(type: .outflow, accountID: id, categoryID: UUID(), amount: 2, date: month.start.addingTimeInterval(60)),
+                       Transaction(type: .outflow, accountID: id, categoryID: UUID(), amount: 9, date: month.end)]
+        let flows = FinancialCalculator.flows(of: history, in: month)
+        XCTAssertEqual(flows.inflow, 5)
+        XCTAssertEqual(flows.outflow, 2, "The interval's end belongs to the next month")
     }
 
     // MARK: - Groups

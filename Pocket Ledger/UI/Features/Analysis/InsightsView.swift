@@ -98,8 +98,6 @@ struct InsightsView: View {
                     breakdownMode: viewModel.breakdownMode,
                     showsSpending: viewModel.showsSpending
                 )
-                .environmentObject(accountStore)
-                .environmentObject(transactionStore)
             }
             .sheet(isPresented: $showingPresetPicker) {
                 PresetPickerSheet(
@@ -107,7 +105,6 @@ struct InsightsView: View {
                     onSelect: { viewModel.apply($0) },
                     onReset: { viewModel.resetFilters() }
                 )
-                .environmentObject(transactionStore)
             }
             .sheet(isPresented: $showingReconcile) {
                 NavigationStack {
@@ -118,8 +115,6 @@ struct InsightsView: View {
                             }
                         }
                 }
-                .environmentObject(accountStore)
-                .environmentObject(transactionStore)
             }
         }
     }
@@ -953,7 +948,6 @@ struct PresetPickerSheet: View {
             }
             .sheet(item: $presetToEdit) { preset in
                 EditPresetSheet(preset: preset)
-                    .environmentObject(transactionStore)
             }
         }
         .presentationDetents([.medium, .large])

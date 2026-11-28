@@ -39,33 +39,14 @@ struct ReconcileSessionView: View {
 
     // MARK: - Staleness
 
-    private enum Staleness: Int, Comparable {
-        case fresh = 0      // verified < 7 days ago
-        case stale = 1      // 7–29 days
-        case overdue = 2    // 30+ days, or never
-
-        static func < (lhs: Staleness, rhs: Staleness) -> Bool {
-            lhs.rawValue < rhs.rawValue
-        }
-    }
+    private typealias Staleness = ReconciliationFreshness
 
     private func staleness(of account: Account) -> Staleness {
-        guard let date = account.lastReconciledDate else { return .overdue }
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: date)
-        let end = calendar.startOfDay(for: Date())
-        let days = calendar.dateComponents([.day], from: start, to: end).day ?? 0
-        if days < 7 { return .fresh }
-        if days < 30 { return .stale }
-        return .overdue
+        account.reconciliationFreshness()
     }
 
     private func stalenessColor(_ s: Staleness) -> Color {
-        switch s {
-        case .fresh:   return .green
-        case .stale:   return .yellow
-        case .overdue: return .red
-        }
+        s.color
     }
 
     /// A group is as stale as its stalest member.

@@ -7,17 +7,14 @@
 
 import Foundation
 
+/// An account's lifetime totals and its average month.
 struct AccountStats {
     var totalInflow: Decimal
     var totalOutflow: Decimal
-    var dailyInflow: Decimal
-    var weeklyInflow: Decimal
+    /// Totals spread over the months between the first and last
+    /// transaction (at least one month).
     var monthlyInflow: Decimal
-    var yearlyInflow: Decimal
-    var dailyOutflow: Decimal
-    var weeklyOutflow: Decimal
     var monthlyOutflow: Decimal
-    var yearlyOutflow: Decimal
 }
 
 /// Pure logic struct. No state. Just inputs and outputs.
@@ -44,41 +41,36 @@ struct FinancialCalculator {
 
     // MARK: - Account Statistics
     
-    /// Generates statistics (daily/weekly/monthly averages) for an account.
+    /// Lifetime totals and monthly averages for an account.
     static func stats(for account: Account, in transactions: [Transaction]) -> AccountStats {
-        // Filter transactions for this specific account
         let accountTransactions = transactions.filter { $0.accountID == account.id }
-        
-        let inflowTransactions = accountTransactions.filter { $0.type == .inflow }
-        let outflowTransactions = accountTransactions.filter { $0.type == .outflow }
 
-        let totalInflow = inflowTransactions.reduce(Decimal.zero) { $0 + $1.amount }
-        let totalOutflow = outflowTransactions.reduce(Decimal.zero) { $0 + $1.amount }
+        let totalInflow = accountTransactions.filter { $0.type == .inflow }.reduce(Decimal.zero) { $0 + $1.amount }
+        let totalOutflow = accountTransactions.filter { $0.type == .outflow }.reduce(Decimal.zero) { $0 + $1.amount }
 
         let dates = accountTransactions.map { $0.date }
         let start = dates.min() ?? account.created
         let end = dates.max() ?? account.created
-        
-        let dayComponents = Calendar.current.dateComponents([.day], from: start, to: end)
-        let totalDays = max((dayComponents.day ?? 0) + 1, 1)
-        
-        let totalDaysDecimal = Decimal(totalDays)
-        let weeks = max(totalDaysDecimal / 7, 1)
-        let months = max(totalDaysDecimal / 30, 1)
-        let years = max(totalDaysDecimal / 365, 1)
+        let days = (Calendar.current.dateComponents([.day], from: start, to: end).day ?? 0) + 1
+        let months = max(Decimal(days) / 30, 1)
 
-        return AccountStats(
-            totalInflow: totalInflow,
-            totalOutflow: totalOutflow,
-            dailyInflow: totalInflow / totalDaysDecimal,
-            weeklyInflow: totalInflow / weeks,
-            monthlyInflow: totalInflow / months,
-            yearlyInflow: totalInflow / years,
-            dailyOutflow: totalOutflow / totalDaysDecimal,
-            weeklyOutflow: totalOutflow / weeks,
-            monthlyOutflow: totalOutflow / months,
-            yearlyOutflow: totalOutflow / years
-        )
+        return AccountStats(totalInflow: totalInflow,
+                            totalOutflow: totalOutflow,
+                            monthlyInflow: totalInflow / months,
+                            monthlyOutflow: totalOutflow / months)
+    }
+    
+    /// Money in and out across `transactions` within `interval`.
+    static func flows(of transactions: [Transaction], in interval: DateInterval) -> (inflow: Decimal, outflow: Decimal) {
+        var inflow = Decimal.zero, outflow = Decimal.zero
+        for tx in transactions where tx.date >= interval.start && tx.date < interval.end {
+            switch tx.type {
+            case .inflow:   inflow += tx.amount
+            case .outflow:  outflow += tx.amount
+            case .transfer: break
+            }
+        }
+        return (inflow, outflow)
     }
     
     // MARK: - Group Balance

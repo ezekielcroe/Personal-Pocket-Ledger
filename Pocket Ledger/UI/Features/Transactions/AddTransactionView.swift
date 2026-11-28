@@ -509,16 +509,8 @@ struct AddTransactionView: View {
         return ("Not a valid calculation", false)
     }
 
-    /// A Decimal as an editable string with two decimals and a "." point,
-    /// e.g. 5.2 → "5.20". MathParser reads "." in every locale.
     private static func plainAmount(_ amount: Decimal) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = false
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: amount as NSDecimalNumber) ?? "\(amount)"
+        Formatters.plainAmount(amount)
     }
 
     // MARK: - Category Chips

@@ -87,6 +87,62 @@ nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Plans and Reconciliation
+
+/// Regular payments that reach a target by a date.
+nonisolated struct InstallmentPlan: Equatable, Sendable {
+    let periods: Int
+    let amountPerPeriod: Decimal
+}
+
+/// How recently an account's balance was checked against the bank.
+nonisolated enum ReconciliationFreshness: Int, Comparable, Sendable {
+    case fresh = 0      // under 7 days
+    case stale = 1      // 7–29 days
+    case overdue = 2    // 30+ days, or never
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+extension Account {
+    /// What's left to save (Goal) or pay off (Debt) from `balance`. Nil for
+    /// Debit and Limit accounts, which have nothing to reach.
+    static func amountToGo(type: AccountType, balance: Decimal, target: Decimal?) -> Decimal? {
+        switch type {
+        case .goal:  return target.map { max($0 - balance, 0) }
+        case .debt:  return max(balance, 0)
+        case .debit, .limit: return nil
+        }
+    }
+
+    /// The payment per period that reaches the goal or pays off the debt by
+    /// `targetDate`. Nil when there's nothing to reach or less than one
+    /// period left.
+    static func installmentPlan(type: AccountType, balance: Decimal, target: Decimal?,
+                                frequency: PaymentFrequency, targetDate: Date,
+                                now: Date = Date()) -> InstallmentPlan? {
+        guard targetDate > now,
+              let remaining = amountToGo(type: type, balance: balance, target: target) else { return nil }
+        let periods = frequency.periodsBetween(from: now, to: targetDate)
+        guard periods > 0 else { return nil }
+        return InstallmentPlan(periods: periods, amountPerPeriod: remaining / Decimal(periods))
+    }
+
+    /// Whole days since the balance was last reconciled, or nil if never.
+    func daysSinceReconciled(now: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard let date = lastReconciledDate else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                       to: calendar.startOfDay(for: now)).day
+    }
+
+    func reconciliationFreshness(now: Date = Date()) -> ReconciliationFreshness {
+        guard let days = daysSinceReconciled(now: now) else { return .overdue }
+        if days < 7 { return .fresh }
+        if days < 30 { return .stale }
+        return .overdue
+    }
+}
+
 // MARK: - Supporting Enums
 
 nonisolated enum AccountType: String, Codable, Sendable {
