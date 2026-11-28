@@ -9,6 +9,7 @@ struct TemplatesView: View {
     
     // Controls presentation of the Edit sheet
     @State private var templateToEdit: TransactionTemplate?
+    @State private var templateToDelete: TransactionTemplate?
 
     // MARK: - Search State
     @State private var searchText = ""
@@ -115,6 +116,15 @@ struct TemplatesView: View {
                 EditTemplateView(template: template)
                     .environmentObject(transactionStore)
             }
+            .confirmingDeletion(of: $templateToDelete) { template in
+                "Delete “\(template.name)”?"
+            } message: { template in
+                template.reminderSchedule == nil
+                    ? "Transactions you recorded from it aren't affected."
+                    : "Its reminder stops too. Transactions you recorded from it aren't affected."
+            } delete: { template in
+                transactionStore.removeTemplate(template)
+            }
         }
     }
     
@@ -195,7 +205,7 @@ struct TemplatesView: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
-                deleteSingleTemplate(template)
+                templateToDelete = template
             } label: {
                 Label("Delete", systemImage: "trash")
             }
@@ -204,10 +214,6 @@ struct TemplatesView: View {
     
     // MARK: - Helpers
     
-    private func deleteSingleTemplate(_ template: TransactionTemplate) {
-        transactionStore.removeTemplate(template)
-    }
-
     private func accountName(for id: UUID?) -> String? {
         guard let id = id else { return nil }
         return accountStore.accounts.first(where: { $0.id == id })?.name

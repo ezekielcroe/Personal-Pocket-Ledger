@@ -16,6 +16,8 @@ struct TransactionListView: View {
     // Multi-Selection State
     @State private var selection = Set<Transaction.ID>()
     @State private var isEditMode = false
+    /// Selected transactions waiting for the user to confirm deletion.
+    @State private var pendingBulkDelete: Set<Transaction.ID>?
     
     // MARK: - Temporal Grouping State
     /// The grouped, filtered list on screen; rebuilt off the main thread.
@@ -207,6 +209,13 @@ struct TransactionListView: View {
             Color.clear.frame(height: 100).listRowBackground(Color.clear)
         }
         .environment(\.editMode, .constant(isEditMode ? .active : .inactive))
+        .confirmingDeletion(of: $pendingBulkDelete) { ids in
+            "Delete \(ids.count) Transaction\(ids.count == 1 ? "" : "s")?"
+        } message: { _ in
+            "Both sides of any transfer are deleted, and balances update. This can't be undone."
+        } delete: { ids in
+            deleteTransactions(ids)
+        }
     }
     
     @ViewBuilder
@@ -439,7 +448,7 @@ struct TransactionListView: View {
                 
                 // Delete button
                 Button(role: .destructive) {
-                    deleteSelectedTransactions()
+                    pendingBulkDelete = selection
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: "trash")
@@ -648,13 +657,11 @@ struct TransactionListView: View {
         }
     }
 
-    private func deleteSelectedTransactions() {
-        withAnimation {
-            // The store also removes linked transfer legs and refreshes balances.
-            transactionStore.deleteTransactions(withIDs: selection)
-            selection.removeAll()
-            isEditMode = false
-        }
+    private func deleteTransactions(_ ids: Set<Transaction.ID>) {
+        // The store also removes linked transfer legs and refreshes balances.
+        transactionStore.deleteTransactions(withIDs: ids)
+        selection.removeAll()
+        isEditMode = false
     }
 
 }

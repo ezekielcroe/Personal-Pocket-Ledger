@@ -4,6 +4,7 @@ struct ManageCategoriesView: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @State private var showingAddSheet = false
     @State private var categoryToEdit: Category?
+    @State private var categoryToDelete: Category?
     @State private var searchText = ""
     @State private var isArchivedExpanded = false
     
@@ -98,6 +99,21 @@ struct ManageCategoriesView: View {
             .floatingAddButton {
                 showingAddSheet = true
             }
+            .confirmingDeletion(of: $categoryToDelete) { category in
+                "Delete “\(category.name)”?"
+            } message: { category in
+                let count = transactionStore.transactionCount(inCategory: category.id)
+                return count == 0
+                    ? "No transactions use this category."
+                    : "\(count) transaction\(count == 1 ? "" : "s") use\(count == 1 ? "s" : "") this category and will show as Unknown. Archive it instead to keep them filed under it."
+            } alternative: { category in
+                category.isArchived || transactionStore.transactionCount(inCategory: category.id) == 0 ? nil :
+                    DeletionAlternative(label: "Archive Instead") {
+                        transactionStore.setCategory(category, archived: true)
+                    }
+            } delete: { category in
+                transactionStore.deleteCategory(category)
+            }
         }
     }
     
@@ -136,7 +152,7 @@ struct ManageCategoriesView: View {
             }
             .tint(category.isArchived ? .gray : .orange)
             
-            Button(role: .destructive) { deleteCategory(category) } label: {
+            Button(role: .destructive) { categoryToDelete = category } label: {
                 Label("Delete", systemImage: "trash")
             }
         }
@@ -145,20 +161,8 @@ struct ManageCategoriesView: View {
     // MARK: - Actions
     
     private func toggleArchive(_ category: Category) {
-        if let index = transactionStore.categories.firstIndex(where: { $0.id == category.id }) {
-            withAnimation {
-                transactionStore.categories[index].isArchived.toggle()
-                transactionStore.save()
-            }
-        }
-    }
-    
-    private func deleteCategory(_ category: Category) {
-        if let index = transactionStore.categories.firstIndex(where: { $0.id == category.id }) {
-            withAnimation {
-                transactionStore.categories.remove(at: index)
-                transactionStore.save()
-            }
+        withAnimation {
+            transactionStore.setCategory(category, archived: !category.isArchived)
         }
     }
 }

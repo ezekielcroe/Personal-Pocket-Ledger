@@ -387,6 +387,26 @@ class TransactionStore: ObservableObject {
         }
     }
     
+    /// Deletes a user category. Transactions that used it keep its ID and
+    /// show as Unknown. The app's system categories can't be deleted.
+    func deleteCategory(_ category: Category) {
+        guard !category.isSystemCategory else { return }
+        categories.removeAll { $0.id == category.id }
+        save()
+    }
+
+    func setCategory(_ category: Category, archived: Bool) {
+        guard let index = categories.firstIndex(where: { $0.id == category.id }),
+              !categories[index].isSystemCategory else { return }
+        categories[index].isArchived = archived
+        save()
+    }
+
+    /// How many transactions are filed under the category.
+    func transactionCount(inCategory id: UUID) -> Int {
+        transactions.reduce(0) { $1.categoryID == id ? $0 + 1 : $0 }
+    }
+
     func deleteTransactions(withIDs ids: Set<UUID>) {
         var allIDs = ids
         for id in ids {

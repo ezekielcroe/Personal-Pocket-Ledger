@@ -74,6 +74,7 @@
 		AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */; };
 		AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */; };
 		AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */; };
+		AA8069078EC50C0F6944926B /* DeleteConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -156,6 +157,7 @@
 		AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsView.swift; sourceTree = "<group>"; };
 		AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveFailureReporter.swift; sourceTree = "<group>"; };
+		AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteConfirmation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -259,6 +261,7 @@
 				FE9D1FC23098D06D00ABBAE2 /* StandardFormToolbar.swift */,
 				AAB1AEAD48140019894A5207 /* ExportFile.swift */,
 				AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */,
+				AA95CC4E1D97BDA8B2F2C7E7 /* DeleteConfirmation.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -602,6 +605,7 @@
 				AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */,
 				AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */,
 				AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */,
+				AA8069078EC50C0F6944926B /* DeleteConfirmation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

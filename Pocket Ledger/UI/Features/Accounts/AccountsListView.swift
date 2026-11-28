@@ -12,6 +12,8 @@ struct AccountsListView: View {
     // Local State for Editing
     @State private var accountToEdit: Account?
     @State private var groupToEdit: AccountGroup? = nil
+    @State private var groupToDelete: AccountGroup?
+    @State private var accountToDelete: Account?
     
     @State private var showingReconcileSheet = false
     
@@ -152,7 +154,7 @@ struct AccountsListView: View {
                                         .tint(.blue)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { store.deleteAccountGroup(group) } label: { Label("Delete", systemImage: "trash") }
+                                    Button(role: .destructive) { groupToDelete = group } label: { Label("Delete", systemImage: "trash") }
                                 }
                             }
                         },
@@ -190,7 +192,7 @@ struct AccountsListView: View {
                                     }
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { store.deleteAccount(account) } label: { Label("Delete", systemImage: "trash") }
+                                    Button(role: .destructive) { accountToDelete = account } label: { Label("Delete", systemImage: "trash") }
                                 }
                             }
                         },
@@ -233,6 +235,25 @@ struct AccountsListView: View {
                     Image(systemName: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                 }
             }
+        }
+        .confirmingDeletion(of: $groupToDelete) { group in
+            "Delete “\(group.name)”?"
+        } message: { _ in
+            "Only the group is deleted. The accounts in it stay as they are."
+        } delete: { group in
+            if case .group(group.id) = selection { selection = nil }
+            store.deleteAccountGroup(group)
+        }
+        .confirmingDeletion(of: $accountToDelete) { account in
+            "Delete “\(account.name)”?"
+        } message: { account in
+            let count = transactionStore.transactions.filter { $0.accountID == account.id }.count
+            return count == 0
+                ? "This account has no transactions. This can't be undone."
+                : "Its \(count) transaction\(count == 1 ? "" : "s") stay in your history but will show the account as Unknown. This can't be undone."
+        } delete: { account in
+            if case .account(account.id) = selection { selection = nil }
+            store.deleteAccount(account)
         }
         .sheet(item: $accountToEdit) { account in
             EditAccountView(account: account)
