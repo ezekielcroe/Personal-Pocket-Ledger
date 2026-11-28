@@ -92,6 +92,47 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(a.allAccountIDs(in: [a, b], accounts: [cash]), [cash.id])
     }
 
+    func testLoopsInStoredGroupsDoNotRecurseForever() {
+        let aID = UUID(), bID = UUID()
+        let a = AccountGroup(id: aID, name: "A", memberIDs: [bID])
+        let b = AccountGroup(id: bID, name: "B", memberIDs: [aID])
+        let c = AccountGroup(name: "C")
+        // Previously each of these recursed until the stack overflowed.
+        XCTAssertEqual(a.depth(in: [a, b]), 1)
+        XCTAssertFalse(c.wouldCreateCycle(byAdding: a.id, in: [a, b, c]))
+        XCTAssertTrue(a.wouldCreateCycle(byAdding: b.id, in: [a, b]))
+    }
+
+    func testTopLevelGroupsAreThoseNobodyContains() {
+        let cash = Account(name: "Cash")
+        let inner = AccountGroup(name: "Joint", memberIDs: [cash.id])
+        let outer = AccountGroup(name: "Household", memberIDs: [inner.id])
+        let groups = [inner, outer]
+        XCTAssertTrue(outer.isTopLevel(in: groups))
+        XCTAssertFalse(inner.isTopLevel(in: groups))
+    }
+
+    @MainActor
+    func testDeletingAGroupRemovesItFromParentGroups() {
+        let store = AccountStore() // no book open, so nothing is written to disk
+        store.addAccountGroup(name: "Inner", memberIDs: [])
+        let inner = store.accountGroups[0]
+        store.addAccountGroup(name: "Outer", memberIDs: [inner.id])
+        store.deleteAccountGroup(inner)
+        XCTAssertEqual(store.accountGroups.map(\.name), ["Outer"])
+        XCTAssertTrue(store.accountGroups[0].memberIDs.isEmpty)
+    }
+
+    @MainActor
+    func testNewAccountJoinsChosenGroupsAndTotalsUpdate() {
+        let store = AccountStore()
+        store.addAccountGroup(name: "Savings", memberIDs: [])
+        let group = store.accountGroups[0]
+        store.addAccount(name: "Rainy Day", initialAmount: 250, groupIDs: [group.id])
+        XCTAssertEqual(store.accountGroups[0].memberIDs, [store.accounts[0].id])
+        XCTAssertEqual(store.groupBalances[group.id], 250, "Cached group total refreshes immediately")
+    }
+
     // MARK: - Recovery
 
     func testDamagedBookListIsRebuiltFromBookFiles() {

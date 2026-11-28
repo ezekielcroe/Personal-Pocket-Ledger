@@ -29,19 +29,25 @@ nonisolated extension AccountGroup {
     
     /// How many levels of groups sit below this one (0 = contains no groups).
     /// This is the height of the subtree, not the distance from the top.
-    func depth(in allGroups: [AccountGroup]) -> Int {
+    /// A loop in stored data (possible after merging edits from two devices)
+    /// is cut where it repeats, so this always finishes.
+    func depth(in allGroups: [AccountGroup], visited: Set<UUID> = []) -> Int {
+        let path = visited.union([id])
         var maxDepth = 0
         
-        for memberID in memberIDs {
+        for memberID in memberIDs where !path.contains(memberID) {
             if let childGroup = allGroups.first(where: { $0.id == memberID }) {
-                // Note: Simple depth check doesn't strictly need the limit guard
-                // as much as the recursive collector, but good to be aware.
-                let childDepth = childGroup.depth(in: allGroups)
+                let childDepth = childGroup.depth(in: allGroups, visited: path)
                 maxDepth = max(maxDepth, childDepth + 1)
             }
         }
         
         return maxDepth
+    }
+    
+    /// True if no other group lists this one as a member.
+    func isTopLevel(in allGroups: [AccountGroup]) -> Bool {
+        !allGroups.contains { $0.id != id && $0.memberIDs.contains(id) }
     }
     
     /// Returns all UNIQUE account IDs contained in this group (recursive)
@@ -100,22 +106,19 @@ nonisolated extension AccountGroup {
         return candidateGroup.containsGroup(self.id, in: allGroups)
     }
     
-    /// Recursively checks if this group contains a specific group
-    private func containsGroup(_ targetID: UUID, in allGroups: [AccountGroup]) -> Bool {
-        // Direct membership check
+    /// Recursively checks if this group contains a specific group. Groups
+    /// already visited are skipped, so a loop in stored data can't recurse forever.
+    private func containsGroup(_ targetID: UUID, in allGroups: [AccountGroup], visited: Set<UUID> = []) -> Bool {
         if memberIDs.contains(targetID) {
             return true
         }
-        
-        // Recursive check through child groups
-        for memberID in memberIDs {
-            if let childGroup = allGroups.first(where: { $0.id == memberID }) {
-                if childGroup.containsGroup(targetID, in: allGroups) {
-                    return true
-                }
+        let path = visited.union([id])
+        for memberID in memberIDs where !path.contains(memberID) {
+            if let childGroup = allGroups.first(where: { $0.id == memberID }),
+               childGroup.containsGroup(targetID, in: allGroups, visited: path) {
+                return true
             }
         }
-        
         return false
     }
 }
