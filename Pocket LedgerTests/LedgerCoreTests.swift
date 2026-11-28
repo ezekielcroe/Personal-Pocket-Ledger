@@ -148,6 +148,30 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(store.groupBalances[group.id], 250, "Cached group total refreshes immediately")
     }
 
+    // MARK: - Erase
+
+    @MainActor
+    func testErasingABookEmptiesItAndRestoresStarterCategories() {
+        let accounts = AccountStore(), transactions = TransactionStore() // no book open: nothing is written
+        accounts.transactionStore = transactions
+        transactions.accountStore = accounts
+        accounts.addAccount(name: "Checking", initialAmount: 10)
+        accounts.addAccountGroup(name: "Everyday", memberIDs: [accounts.accounts[0].id])
+        transactions.addCategory(name: "Pets", type: .outflow, emoji: "🐶")
+        transactions.addTemplate(name: "Rent", type: .outflow)
+        transactions.addTransaction(type: .outflow, accountID: accounts.accounts[0].id,
+                                    categoryID: transactions.categories[0].id, amount: 3, date: Date())
+        transactions.savePreset(InsightPreset(name: "View", excludedAccountIDs: [], excludedCategoryIDs: []))
+
+        accounts.resetActiveBook(transactionStore: transactions)
+
+        XCTAssertTrue(accounts.accounts.isEmpty && accounts.accountGroups.isEmpty)
+        XCTAssertTrue(transactions.transactions.isEmpty && transactions.templates.isEmpty)
+        XCTAssertTrue(transactions.insightPresets.isEmpty && transactions.remarkBuckets.isEmpty)
+        XCTAssertEqual(transactions.categories.map(\.name), Category.starterSet.map(\.name))
+        XCTAssertTrue(accounts.balances.isEmpty)
+    }
+
     // MARK: - Recovery
 
     func testDamagedBookListIsRebuiltFromBookFiles() {

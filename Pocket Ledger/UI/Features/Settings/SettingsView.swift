@@ -145,14 +145,15 @@ struct SettingsView: View {
             .navigationTitle("More")
             
             // ALERT: Reset
-            .alert("Erase Current Book?", isPresented: $showingResetAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Erase", role: .destructive) {
+            .alert("Erase “\(accountStore.activeBook?.name ?? "This Book")”?", isPresented: $showingResetAlert) {
+                Button("Back Up First") { selectedPage = .backups }
+                Button("Erase Everything", role: .destructive) {
                     triggerHaptic(.error)
                     accountStore.resetActiveBook(transactionStore: transactionStore)
                 }
+                Button("Cancel", role: .cancel) { }
             } message: {
-                Text("This will delete all transactions in '\(accountStore.activeBook?.name ?? "this book")'. This action cannot be undone.")
+                Text(eraseMessage)
             }
             
             // FILE PICKER: Import
@@ -207,6 +208,14 @@ struct SettingsView: View {
     }
     
     // MARK: - Private Helpers
+
+    private var eraseMessage: String {
+        var text = "Every account, group, transaction and template in this book is deleted, along with its reminders, saved views and remark buckets. Categories go back to the defaults. This can't be undone."
+        if cloudSync.isEnabled {
+            text += " With iCloud Sync on, the book is erased on your other devices too."
+        }
+        return text
+    }
   
     private func triggerHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
         Haptics.notify(type)

@@ -161,11 +161,21 @@ class AccountStore: ObservableObject {
         }
     }
     
+    /// Empties the open book: accounts, groups, transactions, templates and
+    /// their reminders, saved views and buckets. Categories go back to the
+    /// starter set. The book itself and its name stay.
     func resetActiveBook(transactionStore: TransactionStore) {
         accounts = []
         accountGroups = []
         transactionStore.transactions = []
+        transactionStore.templates = []
+        transactionStore.insightPresets = []
+        transactionStore.remarkBuckets = []
+        transactionStore.categories = Category.starterSet
         recomputeBalances(using: [])
+        if let bookID = activeBook?.id {
+            NotificationManager.shared.updateReminders(for: [], bookID: bookID)
+        }
         save()
         transactionStore.save()
     }
