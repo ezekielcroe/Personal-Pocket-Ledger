@@ -185,7 +185,7 @@ class AccountStore: ObservableObject {
                 try await BookFiles.saveIndex(index)
                 if let bookID { CloudSyncController.shared.localDataChanged(bookID: bookID) }
             } catch {
-                print("Couldn't save the book list: \(error)")
+                SaveFailureReporter.shared.report(error, saving: "list of books")
             }
         }
     }
@@ -278,7 +278,7 @@ class AccountStore: ObservableObject {
             try await StorageService.shared.save(data, to: BookFiles.accountsFileName(for: bookID))
             CloudSyncController.shared.localDataChanged(bookID: bookID)
         } catch {
-            print("Couldn't save accounts: \(error)")
+            SaveFailureReporter.shared.report(error, saving: "accounts")
         }
     }
     

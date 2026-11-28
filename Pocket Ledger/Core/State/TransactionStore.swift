@@ -126,7 +126,7 @@ class TransactionStore: ObservableObject {
             try await StorageService.shared.save(data, to: BookFiles.transactionsFileName(for: bookID))
             CloudSyncController.shared.localDataChanged(bookID: bookID)
         } catch {
-            print("Couldn't save transactions: \(error)")
+            SaveFailureReporter.shared.report(error, saving: "transactions")
         }
     }
     

@@ -28,6 +28,7 @@ struct PocketLedgerApp: App {
     @StateObject private var accountStore = AccountStore()
     @StateObject private var transactionStore = TransactionStore()
     @StateObject private var cloudSync = CloudSyncController.shared
+    @StateObject private var saveFailures = SaveFailureReporter.shared
     
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
@@ -101,6 +102,13 @@ struct PocketLedgerApp: App {
                 accountStore.transactionStore = transactionStore
                 cloudSync.attach(accountStore: accountStore, transactionStore: transactionStore)
                 await loadAndStart()
+            }
+            .alert("Changes Not Saved",
+                   isPresented: Binding(get: { saveFailures.message != nil },
+                                        set: { if !$0 { saveFailures.message = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveFailures.message ?? "")
             }
             .alert("Some Data Was Set Aside",
                    isPresented: Binding(get: { accountStore.dataNotice != nil },

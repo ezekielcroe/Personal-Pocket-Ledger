@@ -73,6 +73,7 @@
 		AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7F9F46D026E09525B0ADAA /* BackupsView.swift */; };
 		AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */; };
 		AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */; };
+		AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -154,6 +155,7 @@
 		AA7F9F46D026E09525B0ADAA /* BackupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupsView.swift; sourceTree = "<group>"; };
 		AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsView.swift; sourceTree = "<group>"; };
 		AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveFailureReporter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -384,6 +386,7 @@
 				FE225B763098D61E00348874 /* EntrySuggestions.swift */,
 				FE225B773098D61E00348874 /* SavedData.swift */,
 				FE225B783098D61E00348874 /* TransactionStore.swift */,
+				AA752690F1BEDB44B5B28239 /* SaveFailureReporter.swift */,
 			);
 			path = State;
 			sourceTree = "<group>";
@@ -598,6 +601,7 @@
 				AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */,
 				AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */,
 				AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */,
+				AAD90CF02A1288F331DA8B21 /* SaveFailureReporter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
