@@ -146,10 +146,10 @@ struct AddAccountView: View {
                 // SECTION 6: Account Type Summary
                 Section {
                     HStack {
-                        Image(systemName: accountTypeIcon)
-                            .foregroundColor(accountTypeColor)
-                        Text("This will be a \(accountTypeName)")
-                            .foregroundColor(accountTypeColor)
+                        Image(systemName: accountType.icon)
+                            .foregroundColor(accountType.color)
+                        Text("This will be a \(accountType.displayName)")
+                            .foregroundColor(accountType.color)
                     }
                 }
             }
@@ -242,37 +242,10 @@ struct AddAccountView: View {
         }
     }
     
-    private var accountTypeIcon: String {
-        let target = MathParser.calculate(targetAmountString)
-        
-        switch (isCredit, target > 0) {
-        case (false, false): return "dollarsign.circle.fill"
-        case (false, true):  return "target"
-        case (true, true):   return "chart.bar.doc.horizontal.fill"
-        case (true, false):  return "creditcard.and.123"
-        }
-    }
     
-    private var accountTypeColor: Color {
-        let target = MathParser.calculate(targetAmountString)
-        
-        switch (isCredit, target > 0) {
-        case (false, false): return .primary
-        case (false, true):  return .blue
-        case (true, true):   return .purple
-        case (true, false):  return .orange
-        }
-    }
-    
-    private var accountTypeName: String {
-        let target = MathParser.calculate(targetAmountString)
-        
-        switch (isCredit, target > 0) {
-        case (false, false): return "Debit Account"
-        case (false, true):  return "Goal Account"
-        case (true, true):   return "Limit Account"
-        case (true, false):  return "Debt Account"
-        }
+    /// The type the account will have with the current settings.
+    private var accountType: AccountType {
+        Account.accountType(isCredit: isCredit, target: MathParser.calculate(targetAmountString))
     }
     
     // MARK: - Validation

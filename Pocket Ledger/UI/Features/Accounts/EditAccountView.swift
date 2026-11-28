@@ -58,9 +58,9 @@ struct EditAccountView: View {
                 Section(footer: Text("Account type cannot be changed after creation. Create a new account if you need a different type.")) {
                     HStack {
                         Image(systemName: account.accountType.icon)
-                            .foregroundColor(accountTypeColor)
-                        Text(account.accountType.rawValue + " Account")
-                            .foregroundColor(accountTypeColor)
+                            .foregroundColor(account.accountType.color)
+                        Text(account.accountType.displayName)
+                            .foregroundColor(account.accountType.color)
                         Spacer()
                     }
                 }
@@ -200,15 +200,6 @@ struct EditAccountView: View {
     }
     
     // MARK: - Computed Properties
-    
-    private var accountTypeColor: Color {
-        switch account.accountType {
-        case .debit:  return .primary
-        case .goal:   return .blue
-        case .limit: return .purple
-        case .debt:   return .orange
-        }
-    }
     
     private var targetSectionHeader: String {
         switch account.accountType {

@@ -406,14 +406,13 @@ struct AccountRow: View {
         switch account.accountType {
         case .debit:
             Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                .foregroundColor(balanceColor)
+                .foregroundColor(account.balanceColor(currentBalance))
                 
         case .goal:
             if let target = account.targetAmount {
-                let isMet = currentBalance >= target
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                        .foregroundColor(isMet ? .green : .primary)
+                        .foregroundColor(account.balanceColor(currentBalance))
                     
                     Text("of \(target.formattedCurrency(symbol: currencySymbol))")
                         .font(.caption2)
@@ -425,10 +424,9 @@ struct AccountRow: View {
             
         case .limit:
             if let target = account.targetAmount {
-                let isOverLimit = currentBalance > target
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                        .foregroundColor(isOverLimit ? .red : .primary)
+                        .foregroundColor(account.balanceColor(currentBalance))
                     
                     Text("/ \(target.formattedCurrency(symbol: currencySymbol))")
                         .font(.caption2)
@@ -440,7 +438,7 @@ struct AccountRow: View {
             
         case .debt:
             Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                .foregroundColor(currentBalance > 0 ? .orange : .green)
+                .foregroundColor(account.balanceColor(currentBalance))
         }
     }
     
@@ -453,14 +451,5 @@ struct AccountRow: View {
     
     private var accountTypeLabel: String {
         account.accountType.rawValue.capitalized
-    }
-    
-    private var balanceColor: Color {
-        switch account.accountType {
-        case .debit:
-            return currentBalance < 0 ? .red : .primary
-        default:
-            return .primary
-        }
     }
 }

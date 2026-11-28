@@ -74,7 +74,13 @@ nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     /// A target above zero makes a Goal (or a Limit, for credit); without
     /// one the account is Debit (or Debt, for credit).
     var accountType: AccountType {
-        guard let target = targetAmount, target > 0 else {
+        Self.accountType(isCredit: isCredit, target: targetAmount)
+    }
+    
+    /// The type an account with these settings has (also used by the New
+    /// Account form before the account exists).
+    static func accountType(isCredit: Bool, target: Decimal?) -> AccountType {
+        guard let target, target > 0 else {
             return isCredit ? .debt : .debit
         }
         return isCredit ? .limit : .goal

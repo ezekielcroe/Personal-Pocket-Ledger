@@ -191,7 +191,7 @@ struct AddAccountGroupView: View {
                                 } else {
                                     Text(accountStore.balance(for: account, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
                                         .font(.caption)
-                                        .foregroundColor(balanceColor(for: account))
+                                        .foregroundColor(account.balanceColor(accountStore.balance(for: account, transactions: transactionStore.transactions)))
                                 }
                             }
                             
@@ -348,26 +348,4 @@ struct AddAccountGroupView: View {
         return kept + added
     }
     
-    // MARK: - Styling Helpers
-    
-    private func balanceColor(for account: Account) -> Color {
-        let balance = accountStore.balance(for: account, transactions: transactionStore.transactions)
-        
-        switch account.accountType {
-        case .debit:
-            return balance < 0 ? .red : .primary
-        case .goal:
-            if let target = account.targetAmount, balance >= target {
-                return .green
-            }
-            return .primary
-        case .limit:
-            if let target = account.targetAmount, balance > target {
-                return .red
-            }
-            return .primary
-        case .debt:
-            return balance > 0 ? .orange : .green
-        }
-    }
 }

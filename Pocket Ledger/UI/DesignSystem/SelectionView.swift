@@ -148,7 +148,7 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
                     
                     Text(balance.formattedCurrency(symbol: currencySymbol))
                         .font(.subheadline)
-                        .foregroundColor(balanceColor(balance, for: account))
+                        .foregroundColor(account.balanceColor(balance, neutral: .secondary))
                     
                     if item.id == selectedID {
                         Image(systemName: "checkmark.circle.fill")
@@ -229,18 +229,4 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
         dismiss()
     }
     
-    /// Determines balance text colour. Accepts a pre-computed balance to avoid
-    /// a second cache lookup at the call site.
-    private func balanceColor(_ balance: Decimal, for account: Account) -> Color {
-        switch account.accountType {
-        case .debit:   return balance < 0 ? .red : .secondary
-        case .goal:
-            if let target = account.targetAmount, balance >= target { return .green }
-            return .secondary
-        case .limit:
-            if let target = account.targetAmount, balance > target { return .red }
-            return .secondary
-        case .debt:    return balance > 0 ? .orange : .green
-        }
-    }
 }

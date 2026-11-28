@@ -328,10 +328,10 @@ struct AccountDetailView: View {
                 // Account Type Badge
                 HStack {
                     Image(systemName: liveAccount.accountType.icon)
-                        .foregroundColor(accountTypeColor)
-                    Text(liveAccount.accountType.rawValue + " Account")
+                        .foregroundColor(liveAccount.accountType.color)
+                    Text(liveAccount.accountType.displayName)
                         .font(.subheadline)
-                        .foregroundColor(accountTypeColor)
+                        .foregroundColor(liveAccount.accountType.color)
                     Spacer()
                 }
                 
@@ -343,7 +343,7 @@ struct AccountDetailView: View {
                     
                     Text(accountStore.balance(for: liveAccount, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
                         .font(.system(size: 36, weight: .bold, design: .rounded))
-                        .foregroundColor(balanceColor)
+                        .foregroundColor(liveAccount.balanceColor(accountStore.balance(for: liveAccount, transactions: transactionStore.transactions)))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
@@ -761,45 +761,12 @@ struct AccountDetailView: View {
         return liveAccount.accountType == .goal || liveAccount.accountType == .debt
     }
     
-    private var accountTypeColor: Color {
-        switch liveAccount.accountType {
-        case .debit:  return .primary
-        case .goal:   return .blue
-        case .limit: return .purple
-        case .debt:   return .orange
-        }
-    }
-    
     private var balanceLabel: String {
         switch liveAccount.accountType {
         case .debit:  return "Current Balance"
         case .goal:   return "Current Savings"
         case .limit:  return "Limit Used"
         case .debt:   return "Amount Owed"
-        }
-    }
-    
-    private var balanceColor: Color {
-        let balance = accountStore.balance(for: liveAccount, transactions: transactionStore.transactions)
-        
-        switch liveAccount.accountType {
-        case .debit:
-            return balance < 0 ? .red : .primary
-            
-        case .goal:
-            if let target = liveAccount.targetAmount, balance >= target {
-                return .green
-            }
-            return .primary
-            
-        case .limit:
-            if let target = liveAccount.targetAmount {
-                return balance > target ? .red : .primary
-            }
-            return .primary
-            
-        case .debt:
-            return balance > 0 ? .orange : .green
         }
     }
     
