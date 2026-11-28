@@ -72,6 +72,7 @@
 		AABA3AE3D20D28C948FFDB9B /* RestoreBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF9D3B3378D348581EB0D7D /* RestoreBackupView.swift */; };
 		AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7F9F46D026E09525B0ADAA /* BackupsView.swift */; };
 		AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */; };
+		AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -152,6 +153,7 @@
 		AAF9D3B3378D348581EB0D7D /* RestoreBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreBackupView.swift; sourceTree = "<group>"; };
 		AA7F9F46D026E09525B0ADAA /* BackupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupsView.swift; sourceTree = "<group>"; };
 		AAC65B90309E08FA59C7832F /* CloudSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncSettingsView.swift; sourceTree = "<group>"; };
+		AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -254,6 +256,7 @@
 				FEC702D92F3B07EC00B6BC19 /* SelectionView.swift */,
 				FE9D1FC23098D06D00ABBAE2 /* StandardFormToolbar.swift */,
 				AAB1AEAD48140019894A5207 /* ExportFile.swift */,
+				AA67FE8F765EF4BDF8C0B882 /* Haptics.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -594,6 +597,7 @@
 				AABA3AE3D20D28C948FFDB9B /* RestoreBackupView.swift in Sources */,
 				AAF1962DF5F480F26F7DAC6C /* BackupsView.swift in Sources */,
 				AAF280BEEDA7B20457ECD319 /* CloudSyncSettingsView.swift in Sources */,
+				AA6C1F9885568B3252E22903 /* Haptics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

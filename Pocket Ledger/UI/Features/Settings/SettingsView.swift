@@ -208,11 +208,8 @@ struct SettingsView: View {
     
     // MARK: - Private Helpers
   
-    /// Handles the sensory feedback for interactions.
     private func triggerHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
-        guard hapticsEnabled else { return }
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(type)
+        Haptics.notify(type)
     }
 
     /// Reads the picked backup file, then shows the restore options.

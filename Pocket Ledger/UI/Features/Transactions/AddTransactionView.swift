@@ -537,7 +537,7 @@ struct AddTransactionView: View {
 
     private func selectCategory(_ id: UUID) {
         categoryID = id
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.selectionChanged()
         // Move on to the remark unless one is already written.
         if remark.trimmingCharacters(in: .whitespaces).isEmpty {
             focusedField = .remark
@@ -621,13 +621,13 @@ struct AddTransactionView: View {
                             Button(lastTimeApplyLabel(account: offerAccount, category: offerCategory)) {
                                 if offerAccount { accountID = last.accountID }
                                 if offerCategory { categoryID = last.categoryID }
-                                UISelectionFeedbackGenerator().selectionChanged()
+                                Haptics.selectionChanged()
                             }
                         }
                         if offerAmount {
                             Button("Use \(last.amount.formattedCurrency(symbol: currencySymbol))") {
                                 amountString = Self.plainAmount(last.amount)
-                                UISelectionFeedbackGenerator().selectionChanged()
+                                Haptics.selectionChanged()
                             }
                         }
                     }
@@ -1069,8 +1069,7 @@ struct AddTransactionView: View {
                 )
             }
         }
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+        Haptics.notify(.success)
         if shouldDismiss {
             dismiss()
         }

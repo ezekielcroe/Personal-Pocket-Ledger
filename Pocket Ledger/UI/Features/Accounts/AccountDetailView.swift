@@ -70,14 +70,8 @@ struct AccountDetailView: View {
         }
         
         .onChange(of: liveAccount.accountType) { _, newType in
-            let generator = UINotificationFeedbackGenerator()
-            
-            // Use "Warning" haptic if converting TO Debt, otherwise "Success"
-            if newType == .debt {
-                generator.notificationOccurred(.warning)
-            } else {
-                generator.notificationOccurred(.success)
-            }
+            // A warning when it becomes a Debt account, otherwise success.
+            Haptics.notify(newType == .debt ? .warning : .success)
         }
         
         .navigationTitle(liveAccount.name)
@@ -420,7 +414,7 @@ struct AccountDetailView: View {
                             Text("Payoff Goal")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                            Text("$0.00")
+                            Text(Decimal.zero.formattedCurrency(symbol: currencySymbol))
                                 .font(.headline)
                         }
                     }

@@ -534,8 +534,7 @@ struct ReconcileSessionView: View {
             balanceInputs[accountID] = nil
         }
 
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+        Haptics.notify(.success)
 
         targetToAdjust = nil
         selectedAccountForGroupAdjustment = nil
@@ -560,8 +559,7 @@ struct ReconcileSessionView: View {
             dismiss()
         } else {
             reconciledCount = verified.count
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
+            Haptics.notify(.success)
             showingSuccessAlert = true
         }
     }
