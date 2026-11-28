@@ -14,6 +14,7 @@ struct ContentView: View {
     // Deep Link State (Internal)
     @State private var pendingTemplate: TransactionTemplate?
     @ObservedObject private var reminderRouter = ReminderRouter.shared
+    @State private var hasAppliedDefaultTab = false
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -48,17 +49,19 @@ struct ContentView: View {
                 .tag(4)
         }
         .onAppear {
-            // Sync with default tab setting on launch
-            // We only set this if we are at the default 0 state
-            if selectedTab == 0 {
+            // Open the chosen default tab once per launch. onAppear also runs
+            // when the view reappears (after a full-screen cover, for
+            // example), which used to bounce people back to the default tab.
+            if !hasAppliedDefaultTab {
+                hasAppliedDefaultTab = true
                 selectedTab = defaultTab
             }
+            openTappedReminder()
         }
         
         // MARK: - Notification Handling
         .onChange(of: reminderRouter.request) { openTappedReminder() }
         .onChange(of: accountStore.isLoaded) { openTappedReminder() }
-        .onAppear { openTappedReminder() }
         
         .sheet(isPresented: $showAddAccount) {
             AddAccountView()
