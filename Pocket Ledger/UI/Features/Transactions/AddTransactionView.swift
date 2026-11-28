@@ -381,6 +381,13 @@ struct AddTransactionView: View {
                         self.transferTargetAccountID = edit.accountID
                     }
                 }
+                // A category whose type was changed after this transaction
+                // was recorded (or that was deleted) isn't offered under
+                // this type, so ask for a new one rather than keep it.
+                if let edit = editingTransaction, edit.linkedTransactionID == nil,
+                   !hasUsableCategory(edit) {
+                    categoryID = nil
+                }
                 // If duplicating one leg of a transfer, reconstruct the
                 // whole transfer. The outflow leg is always the "From" side,
                 // so orientation is correct no matter which leg was swiped.
@@ -807,6 +814,15 @@ struct AddTransactionView: View {
         transactionStore.categories.filter {
             $0.type.rawValue == type.rawValue && !$0.isSystemCategory
         }
+    }
+
+    /// The transaction's category still exists and matches its type. The
+    /// app's own categories (such as a reconciliation plug) always count.
+    private func hasUsableCategory(_ transaction: Transaction) -> Bool {
+        guard let category = transactionStore.categories.first(where: { $0.id == transaction.categoryID }) else {
+            return false
+        }
+        return category.isSystemCategory || category.type.rawValue == transaction.type.rawValue
     }
 
     private func accountName(for id: UUID?) -> String? {

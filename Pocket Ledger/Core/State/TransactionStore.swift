@@ -379,7 +379,7 @@ class TransactionStore: ObservableObject {
     }
 
     func updateCategory(id: UUID, name: String, type: CategoryType, emoji: String) {
-        if let index = categories.firstIndex(where: { $0.id == id }) {
+        if let index = categories.firstIndex(where: { $0.id == id }), !categories[index].isSystemCategory {
             categories[index].name  = name
             categories[index].type  = type
             categories[index].emoji = emoji

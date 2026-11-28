@@ -19,16 +19,22 @@ struct ManageCategoriesView: View {
         return filtered.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     
+    /// The user's own categories. The app's system categories (Transfer,
+    /// Reconciliation Adjustment) are managed by the app and not listed.
+    private var userCategories: [Category] {
+        transactionStore.categories.filter { !$0.isSystemCategory }
+    }
+    
     var activeInflow: [Category] {
-        filterAndSort(transactionStore.categories.filter { $0.type == .inflow && !$0.isArchived })
+        filterAndSort(userCategories.filter { $0.type == .inflow && !$0.isArchived })
     }
     
     var activeOutflow: [Category] {
-        filterAndSort(transactionStore.categories.filter { $0.type == .outflow && !$0.isArchived })
+        filterAndSort(userCategories.filter { $0.type == .outflow && !$0.isArchived })
     }
     
     var archivedCategories: [Category] {
-        filterAndSort(transactionStore.categories.filter { $0.isArchived })
+        filterAndSort(userCategories.filter { $0.isArchived })
     }
     
     var body: some View {

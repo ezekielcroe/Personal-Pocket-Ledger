@@ -26,7 +26,8 @@ struct EditCategoryView: View {
                         .submitLabel(.done)
                 }
                 
-                Section(header: Text("Type")) {
+                Section(header: Text("Type"),
+                        footer: type == category.type ? nil : Text("Transactions already in this category keep it. If you edit one whose type no longer matches, you'll be asked to choose a new category.")) {
                     Picker("Type", selection: $type) {
                         ForEach(CategoryType.allCases) { t in
                             Text(t.rawValue.capitalized).tag(t)
