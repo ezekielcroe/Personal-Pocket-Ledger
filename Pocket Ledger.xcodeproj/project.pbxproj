@@ -94,6 +94,11 @@
 		AA8DE1F1AA9C216518B70237 /* AccountDetailView+Status.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA70866B71DF23B90D359F3C /* AccountDetailView+Status.swift */; };
 		AA60811B0C00DCCDBFC36201 /* AccountDetailView+Progress.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA097F131548A58E9CA8B495 /* AccountDetailView+Progress.swift */; };
 		AADA47F3D5F73EE504AA27F2 /* AccountDetailView+Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10885252EAD2A23957A400 /* AccountDetailView+Activity.swift */; };
+		AAB4BB83AD1E0FB09D61476F /* AddTransactionView+Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5BC3C880411C4F5559DA2D /* AddTransactionView+Rows.swift */; };
+		AA9B8278AA1CA5A6776BF4C0 /* AddTransactionView+Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD062DA780FC4D9355B6000 /* AddTransactionView+Suggestions.swift */; };
+		AA286E0AF5DE7C018A6259B8 /* AddTransactionView+Rules.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB3067F04168B23A53F3403 /* AddTransactionView+Rules.swift */; };
+		AAB8893CFBE6F8C7F128491C /* AddTransactionView+Saving.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD027388F4169EC8A8C6A16 /* AddTransactionView+Saving.swift */; };
+		AA013D31B8F4C49810BC6C4F /* CategoryChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9F392C82D82A14A25203AF /* CategoryChip.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -196,6 +201,11 @@
 		AA70866B71DF23B90D359F3C /* AccountDetailView+Status.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Status.swift"; sourceTree = "<group>"; };
 		AA097F131548A58E9CA8B495 /* AccountDetailView+Progress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Progress.swift"; sourceTree = "<group>"; };
 		AA10885252EAD2A23957A400 /* AccountDetailView+Activity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetailView+Activity.swift"; sourceTree = "<group>"; };
+		AA5BC3C880411C4F5559DA2D /* AddTransactionView+Rows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AddTransactionView+Rows.swift"; sourceTree = "<group>"; };
+		AAD062DA780FC4D9355B6000 /* AddTransactionView+Suggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AddTransactionView+Suggestions.swift"; sourceTree = "<group>"; };
+		AAB3067F04168B23A53F3403 /* AddTransactionView+Rules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AddTransactionView+Rules.swift"; sourceTree = "<group>"; };
+		AAD027388F4169EC8A8C6A16 /* AddTransactionView+Saving.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AddTransactionView+Saving.swift"; sourceTree = "<group>"; };
+		AA9F392C82D82A14A25203AF /* CategoryChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryChip.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -380,6 +390,11 @@
 				FEC703012F3B07EC00B6BC19 /* TransactionListView.swift */,
 				FEC703022F3B07EC00B6BC19 /* TransactionRow.swift */,
 				FE9D1FC63098D09000ABBAE2 /* AddTransactionView.swift */,
+				AA5BC3C880411C4F5559DA2D /* AddTransactionView+Rows.swift */,
+				AAD062DA780FC4D9355B6000 /* AddTransactionView+Suggestions.swift */,
+				AAB3067F04168B23A53F3403 /* AddTransactionView+Rules.swift */,
+				AAD027388F4169EC8A8C6A16 /* AddTransactionView+Saving.swift */,
+				AA9F392C82D82A14A25203AF /* CategoryChip.swift */,
 			);
 			path = Transactions;
 			sourceTree = "<group>";
@@ -690,6 +705,11 @@
 				AA8DE1F1AA9C216518B70237 /* AccountDetailView+Status.swift in Sources */,
 				AA60811B0C00DCCDBFC36201 /* AccountDetailView+Progress.swift in Sources */,
 				AADA47F3D5F73EE504AA27F2 /* AccountDetailView+Activity.swift in Sources */,
+				AAB4BB83AD1E0FB09D61476F /* AddTransactionView+Rows.swift in Sources */,
+				AA9B8278AA1CA5A6776BF4C0 /* AddTransactionView+Suggestions.swift in Sources */,
+				AA286E0AF5DE7C018A6259B8 /* AddTransactionView+Rules.swift in Sources */,
+				AAB8893CFBE6F8C7F128491C /* AddTransactionView+Saving.swift in Sources */,
+				AA013D31B8F4C49810BC6C4F /* CategoryChip.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
