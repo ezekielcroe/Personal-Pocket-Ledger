@@ -43,6 +43,9 @@ actor StorageService {
     // MARK: - Generic JSON Loading
     
     /// Reads a file from Documents and decodes it into the requested Type.
+    /// Throws a `FileError` saying whether the file is missing, couldn't be
+    /// read right now, or was read but isn't valid; callers treat these very
+    /// differently.
     func load<T: Decodable>(_ type: T.Type, from filename: String) throws -> T {
         let url = fileURL(for: filename)
         
@@ -50,12 +53,38 @@ actor StorageService {
             throw FileError.fileNotFound
         }
         
-        let data = try Data(contentsOf: url)
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            throw FileError.unreadable(error)
+        }
         
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         
-        return try decoder.decode(type, from: data)
+        do {
+            return try decoder.decode(type, from: data)
+        } catch {
+            throw FileError.undecodable(error)
+        }
+    }
+    
+    /// Renames a damaged file so its bytes are kept but nothing loads or
+    /// overwrites it. Returns the new name.
+    @discardableResult
+    func setAside(filename: String) throws -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let newName = "\(filename).unreadable-\(formatter.string(from: Date()))"
+        try fileManager.moveItem(at: fileURL(for: filename), to: fileURL(for: newName))
+        return newName
+    }
+    
+    /// Names of the files in Documents.
+    func fileNames() -> [String] {
+        (try? fileManager.contentsOfDirectory(atPath: documentsDirectory().path)) ?? []
     }
     
     // MARK: - File Deletion
@@ -116,6 +145,13 @@ actor StorageService {
     }
     
     enum FileError: Error {
+        /// No such file: a first launch or a brand-new book.
         case fileNotFound
+        /// The file exists but can't be read now, for example because the
+        /// device is locked and the file is encrypted.
+        case unreadable(Error)
+        /// The file was read but isn't valid: damaged, or written by a newer
+        /// version of the app.
+        case undecodable(Error)
     }
 }

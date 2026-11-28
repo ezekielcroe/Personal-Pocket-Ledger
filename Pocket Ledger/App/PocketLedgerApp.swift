@@ -49,12 +49,25 @@ struct PocketLedgerApp: App {
                 if !accountStore.isLoaded {
                     ZStack {
                         Color(.systemBackground).ignoresSafeArea()
-                        VStack(spacing: 16) {
-                            ProgressView()
-                                .scaleEffect(1.2)
-                            Text("Loading...")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
+                        if let problem = accountStore.loadProblem {
+                            ContentUnavailableView {
+                                Label("Couldn't Open Your Books", systemImage: "lock.doc")
+                            } description: {
+                                Text(problem)
+                            } actions: {
+                                Button("Try Again") {
+                                    Task { await loadAndStart() }
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        } else {
+                            VStack(spacing: 16) {
+                                ProgressView()
+                                    .scaleEffect(1.2)
+                                Text("Loading...")
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                            }
                         }
                     }
                     .transition(.opacity)
@@ -74,9 +87,14 @@ struct PocketLedgerApp: App {
                 transactionStore.accountStore = accountStore
                 accountStore.transactionStore = transactionStore
                 cloudSync.attach(accountStore: accountStore, transactionStore: transactionStore)
-                await accountStore.loadBookIndex(transactionStore: transactionStore)
-                await cloudSync.startIfEnabled()
-                await AutomaticBackups.runIfDue(accountStore: accountStore, transactionStore: transactionStore)
+                await loadAndStart()
+            }
+            .alert("Some Data Was Set Aside",
+                   isPresented: Binding(get: { accountStore.dataNotice != nil },
+                                        set: { if !$0 { accountStore.dataNotice = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(accountStore.dataNotice ?? "")
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .inactive || newPhase == .background {
@@ -129,6 +147,17 @@ struct PocketLedgerApp: App {
                     .keyboardShortcut("T", modifiers: [.command])
             }
         }
+    }
+}
+
+extension PocketLedgerApp {
+    /// Loads the books, then starts the services that need them.
+    @MainActor
+    func loadAndStart() async {
+        await accountStore.loadBookIndex(transactionStore: transactionStore)
+        guard accountStore.loadProblem == nil else { return }
+        await cloudSync.startIfEnabled()
+        await AutomaticBackups.runIfDue(accountStore: accountStore, transactionStore: transactionStore)
     }
 }
 

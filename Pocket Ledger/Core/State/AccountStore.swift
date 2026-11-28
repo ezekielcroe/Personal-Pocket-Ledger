@@ -16,6 +16,11 @@ class AccountStore: ObservableObject {
     @Published var accounts: [Account] = []
     @Published var accountGroups: [AccountGroup] = []
     @Published var isLoaded: Bool = false
+    /// Set when the data on disk couldn't be read (for example while the
+    /// device is locked). Nothing is loaded or saved until a retry works.
+    @Published var loadProblem: String?
+    /// A one-off message after damaged data was set aside or rebuilt.
+    @Published var dataNotice: String?
     
     // MARK: - Book Management State
     @Published var availableBooks: [BookMetadata] = []
@@ -40,8 +45,9 @@ class AccountStore: ObservableObject {
     // =========================================================
     
     func loadBookIndex(transactionStore: TransactionStore) async {
+        loadProblem = nil
         do {
-            let index = try await StorageService.shared.load(BookIndex.self, from: BookFiles.indexFileName)
+            let index = try await readBookIndex()
             availableBooks = index.books
             
             let bookToLoad: BookMetadata
@@ -57,8 +63,28 @@ class AccountStore: ObservableObject {
             
             await loadBookData(bookToLoad, transactionStore: transactionStore)
             
-        } catch {
+        } catch StorageService.FileError.fileNotFound {
+            // First launch.
             await createDefaultBook(transactionStore: transactionStore)
+        } catch {
+            // Never start over here: that would replace the user's book list.
+            loadProblem = Self.unreadableMessage
+        }
+    }
+    
+    static let unreadableMessage = "Pocket Ledger couldn't open your data. If your device is locked, unlock it and try again."
+    
+    /// The book list, rebuilt from the book files on disk if it's damaged.
+    private func readBookIndex() async throws -> BookIndex {
+        do {
+            return try await StorageService.shared.load(BookIndex.self, from: BookFiles.indexFileName)
+        } catch StorageService.FileError.undecodable {
+            try await StorageService.shared.setAside(filename: BookFiles.indexFileName)
+            let index = BookFiles.recoveredIndex(fromFileNames: await StorageService.shared.fileNames())
+            guard !index.books.isEmpty else { throw StorageService.FileError.fileNotFound }
+            try await BookFiles.saveIndex(index)
+            dataNotice = "Your list of books was damaged, so it was rebuilt from the books found on this device. You may want to rename them in My Books."
+            return index
         }
     }
     
@@ -177,27 +203,44 @@ class AccountStore: ObservableObject {
         
         saveBookIndex()
         
-        await loadAccounts(for: updatedBook)
-        
-        // Transactions load next; recomputeBalances is called at the end of loadTransactions.
-        await transactionStore.loadTransactions(for: updatedBook)
+        do {
+            try await loadAccounts(for: updatedBook)
+            // Transactions load next; recomputeBalances is called at the end of loadTransactions.
+            try await transactionStore.loadTransactions(for: updatedBook)
+        } catch {
+            // Without a book open, nothing (an edit, a sync, a debounced
+            // save) can write the half-loaded state over the files.
+            activeBook = nil
+            transactionStore.activeBook = nil
+            loadProblem = Self.unreadableMessage
+            return
+        }
         
         isLoaded = true
     }
     
-    private func loadAccounts(for book: BookMetadata) async {
+    private func loadAccounts(for book: BookMetadata) async throws {
+        let fileName = BookFiles.accountsFileName(for: book.id)
         do {
-            let data = try await StorageService.shared.load(
-                SavedAccountData.self,
-                from: BookFiles.accountsFileName(for: book.id)
-            )
+            let data = try await StorageService.shared.load(SavedAccountData.self, from: fileName)
             self.accounts = data.accounts
             self.accountGroups = data.accountGroups
-        } catch {
+        } catch StorageService.FileError.fileNotFound {
+            // A new book.
+            self.accounts = []
+            self.accountGroups = []
+        } catch StorageService.FileError.undecodable {
+            try await StorageService.shared.setAside(filename: fileName)
+            dataNotice = Self.damagedBookMessage(book.name)
             self.accounts = []
             self.accountGroups = []
         }
         // Balance recompute intentionally deferred: happens after transactions load.
+    }
+    
+    /// Shown when part of a book couldn't be read and was set aside.
+    static func damagedBookMessage(_ bookName: String) -> String {
+        "Part of “\(bookName)” couldn't be read, so it was set aside and that part of the book starts empty. Restore it from a backup in More › Backups if you have one."
     }
     
     // =========================================================

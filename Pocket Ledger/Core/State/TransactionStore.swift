@@ -41,12 +41,13 @@ class TransactionStore: ObservableObject {
     // MARK: - Persistence
     // =========================================================
     
-    func loadTransactions(for book: BookMetadata) async {
+    /// Loads the book's transactions file. A missing file means a new book;
+    /// a damaged one is set aside and the book starts empty. Throws when the
+    /// file can't be read at all, so the caller doesn't save over it.
+    func loadTransactions(for book: BookMetadata) async throws {
+        let fileName = BookFiles.transactionsFileName(for: book.id)
         do {
-            let data = try await StorageService.shared.load(
-                SavedTransactionData.self,
-                from: BookFiles.transactionsFileName(for: book.id)
-            )
+            let data = try await StorageService.shared.load(SavedTransactionData.self, from: fileName)
             self.transactions   = data.transactions
             self.categories     = data.categories
             self.templates      = data.templates
@@ -57,8 +58,16 @@ class TransactionStore: ObservableObject {
             // into transaction and template remarks.
             migrateLegacyTags(data.legacyTags)
             assignSystemRoles()
-        } catch {
-            // No data file for this book yet — start fresh with empty state.
+        } catch let error as StorageService.FileError {
+            switch error {
+            case .fileNotFound:
+                break // A new book.
+            case .undecodable:
+                try await StorageService.shared.setAside(filename: fileName)
+                accountStore?.dataNotice = AccountStore.damagedBookMessage(book.name)
+            case .unreadable:
+                throw error
+            }
             self.transactions   = []
             self.categories     = []
             self.templates      = []

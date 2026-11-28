@@ -122,6 +122,24 @@ nonisolated enum BookFiles {
         try? await StorageService.shared.delete(filename: transactionsFileName(for: bookID))
     }
 
+    /// A book list rebuilt from the book files present in Documents, for
+    /// when the index itself is damaged. Books get placeholder names.
+    static func recoveredIndex(fromFileNames names: [String]) -> BookIndex {
+        var ids: [UUID] = []
+        for name in names.sorted() where name.hasSuffix(".json") {
+            let stem = name.dropLast(".json".count)
+            for prefix in ["accounts_", "transactions_"] where stem.hasPrefix(prefix) {
+                if let id = UUID(uuidString: String(stem.dropFirst(prefix.count))), !ids.contains(id) {
+                    ids.append(id)
+                }
+            }
+        }
+        let books = ids.enumerated().map { offset, id in
+            BookMetadata(id: id, name: ids.count == 1 ? "Recovered Book" : "Recovered Book \(offset + 1)")
+        }
+        return BookIndex(books: books, lastActiveBookID: books.first?.id)
+    }
+
     /// Every book listed in the index, loaded from disk.
     static func loadAll() async throws -> [BookSnapshot] {
         guard let index = await loadIndex() else { return [] }

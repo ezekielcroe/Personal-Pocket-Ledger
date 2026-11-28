@@ -92,6 +92,21 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(a.allAccountIDs(in: [a, b], accounts: [cash]), [cash.id])
     }
 
+    // MARK: - Recovery
+
+    func testDamagedBookListIsRebuiltFromBookFiles() {
+        let a = UUID(), b = UUID()
+        let names = ["book_index.json.unreadable-20261128-101010",
+                     "accounts_\(a.uuidString).json", "transactions_\(a.uuidString).json",
+                     "transactions_\(b.uuidString).json",
+                     "cloud_sync_state.plist", "accounts_not-a-uuid.json"]
+        let index = BookFiles.recoveredIndex(fromFileNames: names)
+        XCTAssertEqual(Set(index.books.map(\.id)), [a, b])
+        XCTAssertEqual(index.books.count, 2, "Each book appears once even with two files")
+        XCTAssertNotNil(index.lastActiveBookID)
+        XCTAssertTrue(BookFiles.recoveredIndex(fromFileNames: ["notes.txt"]).books.isEmpty)
+    }
+
     // MARK: - Older Data Files
 
     func testTransactionFromBeforeRemarksExistedStillLoads() throws {
