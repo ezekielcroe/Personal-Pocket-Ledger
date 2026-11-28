@@ -105,6 +105,9 @@ struct TemplatesView: View {
                 }
                 .listStyle(.plain) // Cleaner look with custom search bar
             }
+            // Keep rows a readable width on an iPad or unfolded iPhone Duo.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
             .navigationTitle("Templates")
             
             // Sheets
@@ -173,7 +176,7 @@ struct TemplatesView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "bell.fill")
                                 .font(.caption2)
-                            Text("\(schedule.frequency.rawValue)")
+                            Text(schedule.summary)
                                 .font(.caption2)
                         }
                         .foregroundColor(.blue)

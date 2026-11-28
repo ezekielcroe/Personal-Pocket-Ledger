@@ -88,3 +88,21 @@ nonisolated struct ReminderSchedule: Codable, Hashable, Equatable, Sendable {
     var dayOfWeek: Int?
     var dayOfMonth: Int?
 }
+
+nonisolated extension ReminderSchedule {
+    /// "Daily at 9:00 AM", "Mondays at 8:30 AM", "Monthly on day 31 at 9:00 AM".
+    var summary: String {
+        let time = Calendar.current.date(from: DateComponents(hour: hour, minute: minute))?
+            .formatted(date: .omitted, time: .shortened) ?? ""
+        switch frequency {
+        case .daily:
+            return "Daily at \(time)"
+        case .weekly:
+            let names = Calendar.current.weekdaySymbols
+            guard let day = dayOfWeek, (1...7).contains(day) else { return "Weekly at \(time)" }
+            return "\(names[day - 1])s at \(time)"
+        case .monthly:
+            return "Monthly on day \(dayOfMonth ?? 1) at \(time)"
+        }
+    }
+}

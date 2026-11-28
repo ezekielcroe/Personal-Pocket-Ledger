@@ -5,6 +5,7 @@ struct TransactionListView: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @EnvironmentObject var accountStore: AccountStore
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     // Binding from ContentView for Shortcut support
     @Binding var globalAddTransactionTrigger: Bool
@@ -12,6 +13,9 @@ struct TransactionListView: View {
     // MARK: - State
     @State private var transactionToEdit: Transaction?
     @State private var transactionToDuplicate: Transaction?
+    /// On a wide screen, the transaction shown beside the list.
+    @State private var detailTransactionID: Transaction.ID?
+    @State private var transactionToDelete: Transaction?
     
     // Multi-Selection State
     @State private var selection = Set<Transaction.ID>()
@@ -32,8 +36,46 @@ struct TransactionListView: View {
     @State private var isSearchActive: Bool = false
     @FocusState private var isSearchFocused: Bool
 
+    /// Wide screens (iPad, an unfolded iPhone Duo) show the tapped
+    /// transaction beside the list; narrow ones open it for editing.
+    private var showsDetailColumn: Bool { horizontalSizeClass == .regular }
+
     var body: some View {
-        NavigationStack {
+        if showsDetailColumn {
+            NavigationSplitView {
+                mainContent
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
+            } detail: {
+                NavigationStack { detailColumn }
+            }
+        } else {
+            NavigationStack { mainContent }
+        }
+    }
+
+    @ViewBuilder
+    private var detailColumn: some View {
+        if let id = detailTransactionID,
+           let transaction = transactionStore.transactions.first(where: { $0.id == id }) {
+            TransactionDetailView(transaction: transaction)
+                .toolbar {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button { transactionToDuplicate = transaction } label: {
+                            Label("Duplicate", systemImage: "plus.square.on.square")
+                        }
+                        Button(role: .destructive) { transactionToDelete = transaction } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        Button("Edit") { transactionToEdit = transaction }
+                    }
+                }
+        } else {
+            ContentUnavailableView("No Transaction Selected", systemImage: "list.bullet.rectangle",
+                                   description: Text("Choose a transaction from the list."))
+        }
+    }
+
+    private var mainContent: some View {
             ZStack(alignment: .bottomTrailing) {
                 // Main List
                 transactionList
@@ -131,7 +173,16 @@ struct TransactionListView: View {
                     await updateSearchResults()
                 }
             }
-        }
+            .confirmingDeletion(of: $transactionToDelete) { _ in
+                "Delete Transaction?"
+            } message: { transaction in
+                transaction.linkedTransactionID == nil
+                    ? "This can't be undone."
+                    : "Both sides of this transfer are deleted. This can't be undone."
+            } delete: { transaction in
+                if detailTransactionID == transaction.id { detailTransactionID = nil }
+                transactionStore.deleteTransaction(transaction)
+            }
     }
     
     // MARK: - Search Bar
@@ -367,7 +418,11 @@ struct TransactionListView: View {
     @ViewBuilder
     private func normalModeRow(for transaction: Transaction) -> some View {
         Button {
-            transactionToEdit = transaction
+            if showsDetailColumn {
+                detailTransactionID = transaction.id
+            } else {
+                transactionToEdit = transaction
+            }
         } label: {
             HStack {
                 TransactionRow(transaction: transaction)
@@ -377,6 +432,8 @@ struct TransactionListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowBackground(showsDetailColumn && detailTransactionID == transaction.id
+                           ? Color.accentColor.opacity(0.15) : nil)
         .swipeActions(edge: .leading) {
             Button {
                 transactionToDuplicate = transaction

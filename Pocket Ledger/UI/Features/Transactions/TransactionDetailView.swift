@@ -36,8 +36,15 @@ struct TransactionDetailView: View {
 
             // Core Details
             Section(header: Text("Details")) {
-                DetailRow(label: "Account", value: accountName)
-                DetailRow(label: "Category", value: categoryName)
+                if let partner = transferPartner {
+                    let fromLeg = transaction.type == .outflow ? transaction : partner
+                    let toLeg = transaction.type == .outflow ? partner : transaction
+                    DetailRow(label: "From", value: accountName(for: fromLeg.accountID))
+                    DetailRow(label: "To", value: accountName(for: toLeg.accountID))
+                } else {
+                    DetailRow(label: "Account", value: accountName(for: transaction.accountID))
+                    DetailRow(label: "Category", value: categoryName)
+                }
                 
                 if !transaction.remark.isEmpty {
                     DetailRow(label: "Remark", value: transaction.remark)
@@ -66,12 +73,20 @@ struct TransactionDetailView: View {
 
     // MARK: - Helpers
     
-    private var accountName: String {
-        accountStore.accounts.first(where: { $0.id == transaction.accountID })?.name ?? "Unknown"
+    private func accountName(for id: UUID) -> String {
+        accountStore.accounts.first(where: { $0.id == id })?.name ?? "Unknown"
     }
     
     private var categoryName: String {
-        transactionStore.categories.first(where: { $0.id == transaction.categoryID })?.name ?? "Unknown"
+        guard let category = transactionStore.categories.first(where: { $0.id == transaction.categoryID }) else {
+            return "Unknown"
+        }
+        return category.emoji.isEmpty ? category.name : "\(category.emoji) \(category.name)"
+    }
+    
+    private var transferPartner: Transaction? {
+        guard let id = transaction.linkedTransactionID else { return nil }
+        return transactionStore.transactions.first { $0.id == id }
     }
     
     // Display Logic for Transfers
