@@ -186,6 +186,42 @@ class TransactionStore: ObservableObject {
         }
     }
     
+    // MARK: Transfers
+    
+    /// Records a transfer between two of the user's accounts as two linked
+    /// transactions: an outflow from `fromAccountID` and an inflow into
+    /// `toAccountID`, both in the Transfer system category.
+    func addTransfer(from fromAccountID: UUID, to toAccountID: UUID, amount: Decimal, date: Date,
+                     isOutlier: Bool = false, remark: String = "") {
+        let outID = UUID.v7(), inID = UUID.v7()
+        let outCategory = systemCategoryID(for: .transfer, type: .outflow)
+        let inCategory = systemCategoryID(for: .transfer, type: .inflow)
+        transactions.append(Transaction(id: outID, linkedTransactionID: inID, type: .outflow,
+                                        accountID: fromAccountID, categoryID: outCategory, amount: amount,
+                                        date: date, isOutlier: isOutlier, remark: remark))
+        transactions.append(Transaction(id: inID, linkedTransactionID: outID, type: .inflow,
+                                        accountID: toAccountID, categoryID: inCategory, amount: amount,
+                                        date: date, isOutlier: isOutlier, remark: remark))
+        accountStore?.recomputeBalances(using: transactions)
+        save()
+    }
+    
+    /// Updates both legs of a transfer. `leg` may be either one; the
+    /// outflow leg is always the From side.
+    func updateTransfer(_ leg: Transaction, from fromAccountID: UUID, to toAccountID: UUID,
+                        amount: Decimal, date: Date, isOutlier: Bool, remark: String) {
+        let ids = [leg.id, leg.linkedTransactionID].compactMap { $0 }
+        for index in transactions.indices where ids.contains(transactions[index].id) {
+            transactions[index].accountID = transactions[index].type == .outflow ? fromAccountID : toAccountID
+            transactions[index].amount = amount
+            transactions[index].date = date
+            transactions[index].isOutlier = isOutlier
+            transactions[index].remark = remark
+        }
+        accountStore?.recomputeBalances(using: transactions)
+        save()
+    }
+    
     func deleteTransaction(_ transaction: Transaction) {
         if let index = transactions.firstIndex(where: { $0.id == transaction.id }) {
             transactions.remove(at: index)

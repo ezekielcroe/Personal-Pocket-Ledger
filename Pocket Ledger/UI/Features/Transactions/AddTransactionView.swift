@@ -994,66 +994,14 @@ struct AddTransactionView: View {
 
         if type == .transfer {
             guard let fromAcc = accountID, let toAcc = transferTargetAccountID else { return }
-            
-            let outCatID = ensureTransferCategory(type: .outflow)
-            let inCatID = ensureTransferCategory(type: .inflow)
-            
-            if var existing = editingTransaction, let linkedID = existing.linkedTransactionID {
-                // UPDATE EXISTING LINKED PAIR
-                // The form always shows the outflow leg as "From". The leg
-                // being edited may be either one, so assign accounts by leg
-                // type rather than assuming the edited leg is the source.
-                let existingIsSource = existing.type == .outflow
-                existing.accountID = existingIsSource ? fromAcc : toAcc
-                existing.amount = amount
-                existing.date = date
-                existing.isOutlier = isOutlier
-                existing.remark = trimmedRemark
-                transactionStore.updateTransaction(existing)
-                
-                if var partner = transactionStore.transactions.first(where: { $0.id == linkedID }) {
-                    partner.accountID = existingIsSource ? toAcc : fromAcc
-                    partner.amount = amount
-                    partner.date = date
-                    partner.isOutlier = isOutlier
-                    partner.remark = trimmedRemark
-                    transactionStore.updateTransaction(partner)
-                }
-                
+            if let existing = editingTransaction, existing.linkedTransactionID != nil {
+                transactionStore.updateTransfer(existing, from: fromAcc, to: toAcc, amount: amount,
+                                                date: date, isOutlier: isOutlier, remark: trimmedRemark)
             } else {
-                // CREATE NEW LINKED PAIR
-                // Use pre-generated IDs so the two transactions can reference each other.
-                let id1 = UUID.v7()
-                let id2 = UUID.v7()
-
-                // Use addTransaction() so recomputeBalances() is called for each leg.
-                // The debouncer coalesces the two resulting save() calls into one disk write.
-                transactionStore.addTransaction(
-                    id: id1,
-                    linkedTransactionID: id2,
-                    type: .outflow,
-                    accountID: fromAcc,
-                    categoryID: outCatID,
-                    amount: amount,
-                    date: date,
-                    isOutlier: isOutlier,
-                    remark: trimmedRemark
-                )
-                transactionStore.addTransaction(
-                    id: id2,
-                    linkedTransactionID: id1,
-                    type: .inflow,
-                    accountID: toAcc,
-                    categoryID: inCatID,
-                    amount: amount,
-                    date: date,
-                    isOutlier: isOutlier,
-                    remark: trimmedRemark
-                )
+                transactionStore.addTransfer(from: fromAcc, to: toAcc, amount: amount, date: date,
+                                             isOutlier: isOutlier, remark: trimmedRemark)
             }
-            
         } else {
-            // NORMAL TRANSACTION — unchanged, already correct
             guard let accountID = accountID, let categoryID = categoryID else { return }
             
             if let existing = editingTransaction {
@@ -1082,10 +1030,6 @@ struct AddTransactionView: View {
         if shouldDismiss {
             dismiss()
         }
-    }
-
-    private func ensureTransferCategory(type: CategoryType) -> UUID {
-        transactionStore.systemCategoryID(for: .transfer, type: type)
     }
 }
 

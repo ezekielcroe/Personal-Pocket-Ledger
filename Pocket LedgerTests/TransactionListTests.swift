@@ -41,6 +41,34 @@ final class TransactionListTests: XCTestCase {
         XCTAssertEqual(accounts.balances[savings], 0)
     }
 
+    // MARK: - Transfers
+
+    func testTransfersAreTwoLinkedLegsThatEditTogether() {
+        let accounts = AccountStore(), store = TransactionStore()
+        store.accountStore = accounts
+        accounts.transactionStore = store
+        accounts.addAccount(name: "Checking", initialAmount: 100)
+        accounts.addAccount(name: "Savings", initialAmount: 0)
+        accounts.addAccount(name: "Cash", initialAmount: 0)
+        let checking = accounts.accounts[0].id, savings = accounts.accounts[1].id, cash = accounts.accounts[2].id
+
+        store.addTransfer(from: checking, to: savings, amount: 30, date: Date(), remark: "Rainy day")
+        XCTAssertEqual(store.transactions.count, 2)
+        let out = store.transactions.first { $0.type == .outflow }!, into = store.transactions.first { $0.type == .inflow }!
+        XCTAssertEqual(out.linkedTransactionID, into.id)
+        XCTAssertEqual(into.linkedTransactionID, out.id)
+        XCTAssertEqual(store.systemCategoryIDs(for: .transfer), [out.categoryID, into.categoryID])
+        XCTAssertEqual(accounts.balances[checking], 70)
+        XCTAssertEqual(accounts.balances[savings], 30)
+
+        // Editing from the inflow leg still treats the outflow leg as From.
+        store.updateTransfer(into, from: checking, to: cash, amount: 50, date: Date(), isOutlier: false, remark: "Float")
+        XCTAssertEqual(accounts.balances[checking], 50)
+        XCTAssertEqual(accounts.balances[savings], 0)
+        XCTAssertEqual(accounts.balances[cash], 50)
+        XCTAssertTrue(store.transactions.allSatisfy { $0.remark == "Float" && $0.amount == 50 })
+    }
+
     // MARK: - Grouping
 
     private var utc: Calendar {
