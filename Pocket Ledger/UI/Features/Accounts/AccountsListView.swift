@@ -28,29 +28,17 @@ struct AccountsListView: View {
     @State private var isGroupsExpanded = true
     @State private var isArchivedExpanded = false
 
-    private var debitAccounts: [Account] {
+    /// Active accounts of one type, A to Z.
+    private func activeAccounts(of type: AccountType) -> [Account] {
         store.accounts
-            .filter { $0.accountType == .debit && !$0.isArchived }
+            .filter { $0.accountType == type && !$0.isArchived }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
     
-    private var goalAccounts: [Account] {
-        store.accounts
-            .filter { $0.accountType == .goal && !$0.isArchived }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-    
-    private var budgetAccounts: [Account] {
-        store.accounts
-            .filter { $0.accountType == .limit && !$0.isArchived }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
-    private var debtAccounts: [Account] {
-        store.accounts
-            .filter { $0.accountType == .debt && !$0.isArchived }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
+    private var debitAccounts: [Account] { activeAccounts(of: .debit) }
+    private var goalAccounts: [Account] { activeAccounts(of: .goal) }
+    private var budgetAccounts: [Account] { activeAccounts(of: .limit) }
+    private var debtAccounts: [Account] { activeAccounts(of: .debt) }
     
     private var archivedAccounts: [Account] {
         store.accounts
