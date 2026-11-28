@@ -165,7 +165,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         if let store = transactionStore, !store.templates.isEmpty {
             postNotification(templateID: templateID)
         } else {
-            // FIX: Store the ID and poll until templates are loaded
+            // Cold launch: templates aren't loaded yet, so keep the ID and retry.
             pendingTemplateID = templateID
             startPollingForPendingNotification()
         }
@@ -173,7 +173,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         completionHandler()
     }
     
-    // FIX: Retry up to 10 times (every 0.5s = ~5s total) to handle cold launches where templates haven't loaded yet.
+    /// Retries every 0.5s, up to 10 times, until templates have loaded.
     private func startPollingForPendingNotification() {
         var attempts = 0
         let maxAttempts = 10

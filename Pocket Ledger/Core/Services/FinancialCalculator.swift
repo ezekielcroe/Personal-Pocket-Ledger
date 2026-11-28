@@ -27,7 +27,6 @@ struct FinancialCalculator {
     
     /// Calculates the current balance for a single account based on the provided transaction history.
     static func balance(for account: Account, in transactions: [Transaction]) -> Decimal {
-        // Logic extracted from
         let inflow = transactions
             .filter { $0.accountID == account.id && $0.type == .inflow }
             .reduce(Decimal.zero) { $0 + $1.amount }
@@ -48,7 +47,6 @@ struct FinancialCalculator {
     /// Generates statistics (daily/weekly/monthly averages) for an account.
     static func stats(for account: Account, in transactions: [Transaction]) -> AccountStats {
         // Filter transactions for this specific account
-        // Previously relied on internal helper
         let accountTransactions = transactions.filter { $0.accountID == account.id }
         
         let inflowTransactions = accountTransactions.filter { $0.type == .inflow }
@@ -69,7 +67,6 @@ struct FinancialCalculator {
         let months = max(totalDaysDecimal / 30, 1)
         let years = max(totalDaysDecimal / 365, 1)
 
-        // Logic extracted from
         return AccountStats(
             totalInflow: totalInflow,
             totalOutflow: totalOutflow,
@@ -94,7 +91,6 @@ struct FinancialCalculator {
                              transactions: [Transaction]) -> Decimal {
         
         // 1. Get all unique account IDs in this group hierarchy
-        // Logic extracted from
         let uniqueAccountIDs = group.allAccountIDs(in: accountGroups, accounts: accounts)
         
         var total: Decimal = 0
@@ -102,7 +98,6 @@ struct FinancialCalculator {
         // 2. Sum them up (applying Debit vs Credit logic)
         for accountID in uniqueAccountIDs {
             if let account = accounts.first(where: { $0.id == accountID }) {
-                // RECURSION: We call our own static `balance` function here
                 let accountBalance = balance(for: account, in: transactions)
                 
                 // Credit accounts (debts) subtract from total wealth

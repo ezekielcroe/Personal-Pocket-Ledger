@@ -21,7 +21,7 @@ nonisolated struct Category: Identifiable, Codable, Hashable, Sendable {
     var name: String
     var type: CategoryType
     var emoji: String
-    /// NEW: Archived categories are hidden from selection lists but preserved in history.
+    /// Archived categories are hidden from selection lists but preserved in history.
     var isArchived: Bool = false
     /// Set only on categories the app manages. nil for user categories.
     var systemRole: CategorySystemRole? = nil

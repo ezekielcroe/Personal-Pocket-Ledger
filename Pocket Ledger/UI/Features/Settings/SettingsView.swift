@@ -131,7 +131,6 @@ struct SettingsView: View {
                 
                 // MARK: - 6. About
                 Section(header: Text("About")) {
-                    // NEW: User Guide Link
                     NavigationLink(value: SettingsPage.userGuide) {
                         Label("User Guide", systemImage: "questionmark.circle")
                     }

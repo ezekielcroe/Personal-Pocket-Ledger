@@ -24,10 +24,11 @@ nonisolated struct AccountGroup: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Helper Functions
 
 nonisolated extension AccountGroup {
-    // CONSTANT: Safety limit to prevent stack overflows
+    /// Safety limit on how deep group totals recurse.
     private static let maxRecursionDepth = 5
     
-    /// Returns the depth of nesting for this group (0 = top-level)
+    /// How many levels of groups sit below this one (0 = contains no groups).
+    /// This is the height of the subtree, not the distance from the top.
     func depth(in allGroups: [AccountGroup]) -> Int {
         var maxDepth = 0
         

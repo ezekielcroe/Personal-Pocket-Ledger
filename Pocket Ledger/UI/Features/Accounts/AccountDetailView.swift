@@ -1007,7 +1007,6 @@ struct AccountDetailView: View {
         // 3. Keep the isCredit = true setting.
         
         // 4. Save
-        // FIX: Find the index and replace the struct directly
         if let index = accountStore.accounts.firstIndex(where: { $0.id == updatedAccount.id }) {
             accountStore.accounts[index] = updatedAccount
             accountStore.save()

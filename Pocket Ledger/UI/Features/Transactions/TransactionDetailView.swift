@@ -21,7 +21,7 @@ struct TransactionDetailView: View {
                         .foregroundColor(displayColor)
                         .cornerRadius(8)
                     
-                    // Amount (NEW: Formatted)
+                    // Amount
                     Text(transaction.amount.formattedCurrency(symbol: currencySymbol))
                         .font(.system(size: 42, weight: .bold, design: .rounded))
                         .foregroundColor(.primary)

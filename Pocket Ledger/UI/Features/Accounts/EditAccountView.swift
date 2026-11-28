@@ -168,7 +168,6 @@ struct EditAccountView: View {
                     }
                     
                     // Progress indicator
-                    // FIXED: Added 'string:' label
                     if let target = Decimal(string: targetAmountString), target > 0 {
                         HStack {
                             Text("Progress")
@@ -275,13 +274,11 @@ struct EditAccountView: View {
         case .debit:
             return balance < 0 ? .red : .primary
         case .goal:
-            // FIXED: Added 'string:' label
             if let target = Decimal(string: targetAmountString), balance >= target {
                 return .green
             }
             return .primary
         case .limit:
-            // FIXED: Added 'string:' label
             if let target = Decimal(string: targetAmountString), balance > target {
                 return .red
             }
@@ -298,7 +295,6 @@ struct EditAccountView: View {
         let current = accountStore.balance(for: account, transactions: transactionStore.transactions)
         let percentage = (current / target) * 100
         
-        // FIXED: cast percentage to NSDecimalNumber for string formatting
         let pctObj = percentage as NSDecimalNumber
         
         switch account.accountType {
@@ -348,11 +344,9 @@ struct EditAccountView: View {
         switch account.accountType {
         case .goal:
             // Calculate savings needed
-            // FIXED: Use Decimal.zero instead of integer 0
             remaining = max(target - current, Decimal.zero)
         case .debt:
             // Calculate payoff amount
-            // FIXED: Use Decimal.zero instead of integer 0
             remaining = max(current, Decimal.zero)
         default:
             return nil

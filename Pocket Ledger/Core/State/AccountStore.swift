@@ -206,7 +206,7 @@ class AccountStore: ObservableObject {
     
     /// Debounced save: coalesces rapid successive calls into a single disk write.
     /// Multiple calls within 500ms will cancel the previous pending write and restart the timer.
-    public func save() {
+    func save() {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             guard let self else { return }
@@ -220,7 +220,7 @@ class AccountStore: ObservableObject {
     
     /// Bypasses the debounce and writes to disk immediately.
     /// Called when the app is backgrounded to ensure no data is lost.
-    public func saveImmediately() {
+    func saveImmediately() {
         saveTask?.cancel()
         guard let bookID = activeBook?.id else { return }
         let data = SavedAccountData(accounts: accounts, accountGroups: accountGroups)

@@ -14,7 +14,7 @@ struct ThumbFriendlyFormToolbar: ViewModifier {
     let canSave: Bool
     let onSave: () -> Void
     let onCancel: () -> Void
-    let onSaveAndNew: (() -> Void)? // NEW: Optional "Save & Add Another"
+    let onSaveAndNew: (() -> Void)? // Optional "Save & Add Another"
     /// Shown above the buttons while Save is disabled, so the user knows
     /// what's missing ("Choose a category") instead of facing a grey button.
     let disabledReason: String?

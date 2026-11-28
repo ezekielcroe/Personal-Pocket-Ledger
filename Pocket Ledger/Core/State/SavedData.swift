@@ -7,7 +7,6 @@
 
 import Foundation
 
-// Keep your InsightPreset here
 nonisolated struct InsightPreset: Identifiable, Codable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
@@ -139,13 +138,13 @@ nonisolated enum LegacyTagMigration {
     }
 }
 
-// NEW: Box for AccountStore
+/// What an accounts_<book>.json file holds.
 nonisolated struct SavedAccountData: Codable, Sendable {
     let accounts: [Account]
     let accountGroups: [AccountGroup]
 }
 
-// NEW: Box for TransactionStore
+/// What a transactions_<book>.json file holds.
 nonisolated struct SavedTransactionData: Codable, Sendable {
     let transactions: [Transaction]
     let categories: [Category]

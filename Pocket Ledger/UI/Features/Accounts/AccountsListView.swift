@@ -13,7 +13,6 @@ struct AccountsListView: View {
     @State private var accountToEdit: Account?
     @State private var groupToEdit: AccountGroup? = nil
     
-    // NEW: State for Reconcile Sheet
     @State private var showingReconcileSheet = false
     
     /// The account or group open in the detail column. On a wide screen

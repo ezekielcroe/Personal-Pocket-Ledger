@@ -18,7 +18,7 @@ struct TransactionListView: View {
     @State private var isEditMode = false
     
     // MARK: - Temporal Grouping State
-    // 1. CHANGED: This is now the source of truth for the list
+    /// The grouped, filtered list on screen; rebuilt off the main thread.
     @State private var displayedGroups: [TimeGroup] = []
     @State private var collapsedGroups: Set<TimeGroupID> = []
     
@@ -108,7 +108,7 @@ struct TransactionListView: View {
                     .environmentObject(transactionStore)
             }
             // MARK: - ASYNC SEARCH TRIGGERS
-            // 2. CHANGED: Watch for text changes, debounce, and calculate
+            // Re-filter as the search text changes, after a short pause while typing.
             .task(id: searchText) {
                 // Debounce: Wait 0.3s if user is typing, unless clearing search
                 if !searchText.isEmpty {
@@ -116,7 +116,7 @@ struct TransactionListView: View {
                 }
                 await updateSearchResults()
             }
-            // 3. CHANGED: Watch for data/filter changes (no debounce needed usually)
+            // Re-filter immediately when the transactions themselves change.
             .task(id: transactionStore.transactions) {
                 await updateSearchResults()
             }
@@ -184,7 +184,6 @@ struct TransactionListView: View {
             if transactionStore.transactions.isEmpty {
                 emptyState
             } else if displayedGroups.isEmpty {
-                // 4. CHANGED: Simplified empty state logic based on active search
                 if isSearchActive && !searchText.isEmpty {
                     noSearchResultsState
                 } else if !showArchivedTransactions && visibleTransactionsCount == 0 {
@@ -194,7 +193,6 @@ struct TransactionListView: View {
                      emptyState
                 }
             } else {
-                // 5. CHANGED: Iterate over the @State variable, not a computed property
                 ForEach(displayedGroups, id: \.id) { group in
                     temporalSection(for: group)
                 }
@@ -477,8 +475,6 @@ struct TransactionListView: View {
     }
     
     // MARK: - Async Search & Grouping Logic
-    
-    // 6. CHANGED: This entire block was moved from being computed properties to an async function.
     
     /// Main logic to filter and group transactions off the main thread
     private func updateSearchResults() async {

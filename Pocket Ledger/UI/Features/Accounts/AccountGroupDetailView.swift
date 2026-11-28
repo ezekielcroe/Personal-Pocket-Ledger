@@ -14,7 +14,7 @@ struct AccountGroupDetailView: View {
     @State private var showingEditSheet = false
     @State private var showingDeleteConfirmation = false
     
-    // NEW: Live Group object for reactive updates
+    // The group as it is in the store now, so edits elsewhere show up here.
     private var liveGroup: AccountGroup {
         accountStore.accountGroups.first(where: { $0.id == group.id }) ?? group
     }
@@ -78,7 +78,7 @@ struct AccountGroupDetailView: View {
             }
         }
         .navigationTitle(liveGroup.name)
-        // NEW: Actions Menu
+        // Actions menu
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
@@ -117,7 +117,6 @@ struct AccountGroupDetailView: View {
         }
     }
     
-    // [Helper functions remain unchanged: toggleAllMembers, calculateGroupMonthlyTotals, etc.]
     private func toggleAllMembers() {
         if expandedMemberIDs.isEmpty { expandedMemberIDs = Set(allGroupIDs(in: liveGroup)) }
         else { expandedMemberIDs.removeAll() }

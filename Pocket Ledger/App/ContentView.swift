@@ -3,11 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var transactionStore: TransactionStore
-    @AppStorage("selectedTheme") private var selectedTheme: Int = 0
     @AppStorage("defaultTab") private var defaultTab: Int = 0
     
-    // MARK: - Navigation State (Bound to BudgetApp)
-    // We changed these from @State to @Binding so BudgetApp can control them
+    // MARK: - Navigation State (owned by PocketLedgerApp so menu commands can drive it)
     @Binding var selectedTab: Int
     @Binding var showAddAccount: Bool
     @Binding var showAddGroup: Bool
@@ -48,7 +46,6 @@ struct ContentView: View {
                 .tabItem { Label("More", systemImage: "ellipsis.circle.fill") }
                 .tag(4)
         }
-        .preferredColorScheme(selectedTheme == 0 ? nil : (selectedTheme == 1 ? .light : .dark))
         .onAppear {
             // Sync with default tab setting on launch
             // We only set this if we are at the default 0 state
