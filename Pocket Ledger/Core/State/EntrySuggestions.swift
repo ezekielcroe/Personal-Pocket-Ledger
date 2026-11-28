@@ -290,19 +290,6 @@ struct RemarkIndex: Sendable {
     }
 }
 
-// MARK: - Category helpers
-
-extension Category {
-    /// Default name of the category the transfer flow creates for both legs.
-    static let transferName = "Transfer"
-    /// Default name of the category the Reconcile tool creates for "The Plug".
-    static let reconciliationAdjustmentName = "Reconciliation Adjustment"
-
-    /// Categories the app creates for its own bookkeeping. They're never
-    /// offered as choices in the transaction form.
-    var isSystemCategory: Bool { systemRole != nil }
-}
-
 // MARK: - TransactionStore API
 
 extension TransactionStore {

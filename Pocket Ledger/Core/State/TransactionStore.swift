@@ -130,14 +130,11 @@ class TransactionStore: ObservableObject {
         }
     }
     
-    /// Initializes default categories on first launch.
+    /// Gives a book with no categories the starter set.
     func initializeDefaultsIfNeeded() {
-        if categories.isEmpty {
-            addCategory(name: "Food",        type: .outflow, emoji: "🍱")
-            addCategory(name: "Housing",     type: .outflow, emoji: "🏠")
-            addCategory(name: "Lifestyle",   type: .outflow, emoji: "🎨")
-            addCategory(name: "Income",      type: .inflow,  emoji: "💰")
-        }
+        guard categories.isEmpty else { return }
+        categories = Category.starterSet
+        save()
     }
 
     

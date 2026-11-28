@@ -121,7 +121,9 @@ class AccountStore: ObservableObject {
         
         Task {
             await loadBookData(newBook, transactionStore: transactionStore)
-            CloudSyncController.shared.localDataChanged(bookID: newBook.id)
+            guard activeBook?.id == newBook.id else { return }
+            transactionStore.initializeDefaultsIfNeeded()
+            transactionStore.saveImmediately()
         }
     }
     

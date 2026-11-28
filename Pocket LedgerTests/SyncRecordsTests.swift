@@ -149,7 +149,12 @@ final class SyncRecordsTests: XCTestCase {
     func testUntouchedStarterBook() {
         var book = BookSnapshot(book: BookMetadata(name: "Personal"))
         book.accounts = AccountStore.sampleAccountNames.map { Account(name: $0) }
+        book.categories = Category.starterSet
         XCTAssertTrue(book.isUntouchedStarterBook)
+
+        book.categories.append(Category(name: "Pets", type: .outflow))
+        XCTAssertFalse(book.isUntouchedStarterBook, "A category of the user's own counts as use")
+        book.categories.removeLast()
 
         book.accounts.append(Account(name: "My Real Bank"))
         XCTAssertFalse(book.isUntouchedStarterBook)

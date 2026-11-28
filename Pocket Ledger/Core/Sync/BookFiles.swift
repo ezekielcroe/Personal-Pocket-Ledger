@@ -66,7 +66,9 @@ nonisolated struct BookSnapshot: Sendable, Equatable {
     var isUntouchedStarterBook: Bool {
         transactions.isEmpty && templates.isEmpty && accountGroups.isEmpty &&
         remarkBuckets.isEmpty && insightPresets.isEmpty &&
-        Set(accounts.map(\.name)).isSubset(of: AccountStore.sampleAccountNames)
+        Set(accounts.map(\.name)).isSubset(of: AccountStore.sampleAccountNames) &&
+        Set(categories.filter { !$0.isSystemCategory }.map(\.name))
+            .isSubset(of: Set(Category.starterSet.map(\.name)))
     }
 }
 

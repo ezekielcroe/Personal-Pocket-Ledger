@@ -17,6 +17,15 @@ nonisolated enum CategorySystemRole: String, Codable, Sendable {
 }
 
 nonisolated struct Category: Identifiable, Codable, Hashable, Sendable {
+    /// The categories every new book starts with. Edit this list to change
+    /// what new (and erased) books get; existing books are unaffected.
+    static var starterSet: [Category] {
+        [Category(name: "Food",      type: .outflow, emoji: "🍱"),
+         Category(name: "Housing",   type: .outflow, emoji: "🏠"),
+         Category(name: "Lifestyle", type: .outflow, emoji: "🎨"),
+         Category(name: "Income",    type: .inflow,  emoji: "💰")]
+    }
+
     let id: UUID
     var name: String
     var type: CategoryType
@@ -62,4 +71,15 @@ nonisolated struct Category: Identifiable, Codable, Hashable, Sendable {
         try container.encode(isArchived, forKey: .isArchived)
         try container.encodeIfPresent(systemRole, forKey: .systemRole)
     }
+}
+
+nonisolated extension Category {
+    /// Default name of the category the transfer flow creates for both legs.
+    static let transferName = "Transfer"
+    /// Default name of the category the Reconcile tool creates for "The Plug".
+    static let reconciliationAdjustmentName = "Reconciliation Adjustment"
+
+    /// Categories the app creates for its own bookkeeping. They're never
+    /// offered as choices, and can't be edited or deleted.
+    var isSystemCategory: Bool { systemRole != nil }
 }
