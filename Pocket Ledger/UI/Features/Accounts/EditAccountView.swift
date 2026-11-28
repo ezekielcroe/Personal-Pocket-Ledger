@@ -214,7 +214,7 @@ struct EditAccountView: View {
         switch account.accountType {
         case .debit:  return "Savings Goal (Optional)"
         case .goal:   return "Savings Goal"
-        case .limit: return "Monthly Budget Limit"
+        case .limit:  return "Spending Limit"
         case .debt:   return "Payoff Goal"
         }
     }
@@ -226,16 +226,16 @@ struct EditAccountView: View {
         case .goal:
             return "Your savings target. Progress is tracked automatically."
         case .limit:
-            return "Your monthly spending limit. You'll see warnings when approaching this amount."
+            return "Your spending limit. The balance counts everything spent and repaid since the account began; it doesn't reset each month."
         case .debt:
-            return "Set to $0 to track debt payoff progress. Set higher to create a monthly spending budget."
+            return "Set to 0 to track paying off this debt. Set it higher to turn this into a Limit account."
         }
     }
     
     private var targetPlaceholder: String {
         switch account.accountType {
         case .debit, .goal: return "Target Amount"
-        case .limit:       return "Monthly Limit"
+        case .limit:       return "Limit"
         case .debt:         return "0"
         }
     }
@@ -305,7 +305,7 @@ struct EditAccountView: View {
                 return String(format: "%.0f%% of goal reached", pctObj.doubleValue)
             }
         case .limit:
-            return String(format: "%.0f%% of budget used", pctObj.doubleValue)
+            return String(format: "%.0f%% of limit used", pctObj.doubleValue)
         case .debt:
             return String(format: "%.0f%% of debt remaining", pctObj.doubleValue)
         default:

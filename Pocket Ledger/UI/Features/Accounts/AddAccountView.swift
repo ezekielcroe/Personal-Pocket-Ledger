@@ -201,9 +201,9 @@ struct AddAccountView: View {
         
         if isCredit {
             if target > 0 {
-                return "This will be a Budget account. Track spending against this limit."
+                return "This will be a Limit account. The balance shows how much of this limit you've used; it doesn't reset each month."
             } else {
-                return "This will be a Debt account. Leave at $0 to track debt payoff, or set a monthly spending limit."
+                return "This will be a Debt account. Leave at 0 to track paying it off, or enter a spending limit for a Limit account."
             }
         } else {
             if target > 0 {
@@ -215,14 +215,14 @@ struct AddAccountView: View {
     }
     
     private var targetPlaceholder: String {
-        isCredit ? "0 (Debt) or Monthly Budget" : "Target Amount"
+        isCredit ? "0 (Debt) or Limit" : "Target Amount"
     }
     
     private var shouldShowInstallmentSection: Bool {
         let target = MathParser.calculate(targetAmountString)
         
         if isCredit {
-            // Show for debt accounts (target = 0) or budgets (target > 0)
+            // Show for debt accounts (target = 0) or limits (target > 0)
             return true
         } else {
             // Show for goals (target > 0)
@@ -236,7 +236,7 @@ struct AddAccountView: View {
     
     private var installmentSectionFooter: String {
         if isCredit {
-            return "Set a target date to calculate required monthly payments to pay off this debt or stay within budget."
+            return "Set a target date to work out the payments needed to pay off this debt."
         } else {
             return "Set a target date to calculate required contributions to reach your savings goal."
         }
@@ -270,7 +270,7 @@ struct AddAccountView: View {
         switch (isCredit, target > 0) {
         case (false, false): return "Debit Account"
         case (false, true):  return "Goal Account"
-        case (true, true):   return "Budget Account"
+        case (true, true):   return "Limit Account"
         case (true, false):  return "Debt Account"
         }
     }
@@ -299,7 +299,7 @@ struct AddAccountView: View {
         
         if isCredit {
             if target > 0 {
-                // Budget account: No installment calculation needed
+                // Limit account: No installment calculation needed
                 return nil
             } else {
                 // Debt account: Calculate payoff amount

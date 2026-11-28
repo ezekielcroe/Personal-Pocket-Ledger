@@ -125,7 +125,7 @@ struct AccountDetailView: View {
         }
     }
     
-    // MARK: - State Machine Actions (Goal/Budget Conversion)
+    // MARK: - State Machine Actions (Goal/Limit Conversion)
 
     @ViewBuilder
     private var accountActionSection: some View {
@@ -167,7 +167,7 @@ struct AccountDetailView: View {
             }
         }
         
-        // SCENARIO 2: Budget -> Debt (The "Circuit Breaker")
+        // SCENARIO 2: Limit -> Debt (The "Circuit Breaker")
         else if liveAccount.accountType == .limit,
                 let limit = liveAccount.targetAmount,
                 balance > limit {
@@ -179,7 +179,7 @@ struct AccountDetailView: View {
                             .font(.title)
                             .foregroundColor(.blue) // Cold/Frozen metaphor
                         VStack(alignment: .leading) {
-                            Text("Budget Exceeded")
+                            Text("Limit Exceeded")
                                 .font(.headline)
                             Text("Freeze spending on this account?")
                                 .font(.caption)
@@ -193,7 +193,7 @@ struct AccountDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     
                     Button {
-                        convertBudgetToDebt()
+                        convertLimitToDebt()
                     } label: {
                         Text("Freeze Account & Convert to Debt")
                             .fontWeight(.semibold)
@@ -208,7 +208,7 @@ struct AccountDetailView: View {
             }
         }
         
-        // SCENARIO 3: Debt -> Budget (Recovery)
+        // SCENARIO 3: Debt -> Limit (Recovery)
         else if liveAccount.accountType == .debt,
                 balance <= 0, // Paid off
                 liveAccount.isCredit { // Ensure it's a credit account, not a loan
@@ -219,7 +219,7 @@ struct AccountDetailView: View {
                 } label: {
                     HStack {
                         Image(systemName: "arrow.counterclockwise")
-                        Text("Reactivate Budget Limit")
+                        Text("Reactivate Limit")
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
@@ -529,7 +529,7 @@ struct AccountDetailView: View {
                        symbol: currencySymbol,
                        color: .red)
                 if let target = liveAccount.targetAmount {
-                    StatRow(title: "Budget",
+                    StatRow(title: "Limit",
                            value: target,
                            symbol: currencySymbol,
                            color: .purple)
@@ -695,7 +695,7 @@ struct AccountDetailView: View {
                         Text("\(remaining.formattedCurrency(symbol: currencySymbol)) remaining (\(calculatePercent(current: current, target: target))% used)")
                     } else {
                         let overage = remaining * -1
-                        Text("Over budget by \(overage.formattedCurrency(symbol: currencySymbol))")
+                        Text("Over limit by \(overage.formattedCurrency(symbol: currencySymbol))")
                     }
                 }
                 .font(.subheadline)
@@ -774,7 +774,7 @@ struct AccountDetailView: View {
         switch liveAccount.accountType {
         case .debit:  return "Current Balance"
         case .goal:   return "Current Savings"
-        case .limit: return "Spent This Period"
+        case .limit:  return "Limit Used"
         case .debt:   return "Amount Owed"
         }
     }
@@ -818,7 +818,7 @@ struct AccountDetailView: View {
     private var progressSectionTitle: String {
         switch liveAccount.accountType {
         case .goal:   return "Goal Progress"
-        case .limit: return "Budget Progress"
+        case .limit:  return "Limit Used"
         case .debt:   return "Payoff Progress"
         default:      return "Progress"
         }
@@ -827,7 +827,7 @@ struct AccountDetailView: View {
     private var currentAmountLabel: String {
         switch liveAccount.accountType {
         case .goal:   return "Saved"
-        case .limit: return "Spent"
+        case .limit:  return "Used"
         case .debt:   return "Owed"
         default:      return "Current"
         }
@@ -836,7 +836,7 @@ struct AccountDetailView: View {
     private var targetAmountLabel: String {
         switch liveAccount.accountType {
         case .goal:   return "Goal"
-        case .limit: return "Budget"
+        case .limit:  return "Limit"
         case .debt:   return "Payoff"
         default:      return "Target"
         }
@@ -990,7 +990,7 @@ struct AccountDetailView: View {
 
     }
 
-    private func convertBudgetToDebt() {
+    private func convertLimitToDebt() {
         // 1. Create a copy
         var updatedAccount = liveAccount
         

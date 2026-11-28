@@ -23,7 +23,7 @@ struct AccountsListView: View {
     // MARK: - Expansion States
     @State private var isDebitExpanded = true
     @State private var isGoalsExpanded = true
-    @State private var isBudgetsExpanded = true
+    @State private var isLimitsExpanded = true
     @State private var isDebtsExpanded = true
     @State private var isGroupsExpanded = true
     @State private var isArchivedExpanded = false
@@ -37,7 +37,7 @@ struct AccountsListView: View {
     
     private var debitAccounts: [Account] { activeAccounts(of: .debit) }
     private var goalAccounts: [Account] { activeAccounts(of: .goal) }
-    private var budgetAccounts: [Account] { activeAccounts(of: .limit) }
+    private var limitAccounts: [Account] { activeAccounts(of: .limit) }
     private var debtAccounts: [Account] { activeAccounts(of: .debt) }
     
     private var archivedAccounts: [Account] {
@@ -110,12 +110,12 @@ struct AccountsListView: View {
                     )
                 }
                 
-                // SECTION 3: BUDGETS
-                if !budgetAccounts.isEmpty {
+                // SECTION 3: LIMITS
+                if !limitAccounts.isEmpty {
                     DisclosureGroup(
-                        isExpanded: $isBudgetsExpanded,
-                        content: { ForEach(budgetAccounts) { accountRowLink(for: $0) } },
-                        label: { headerLabel(title: "Limit accounts", count: budgetAccounts.count) }
+                        isExpanded: $isLimitsExpanded,
+                        content: { ForEach(limitAccounts) { accountRowLink(for: $0) } },
+                        label: { headerLabel(title: "Limit accounts", count: limitAccounts.count) }
                     )
                 }
                 
@@ -229,7 +229,7 @@ struct AccountsListView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: toggleAllSections) {
-                    let anyExpanded = isDebitExpanded || isGoalsExpanded || isBudgetsExpanded || isDebtsExpanded || isGroupsExpanded
+                    let anyExpanded = isDebitExpanded || isGoalsExpanded || isLimitsExpanded || isDebtsExpanded || isGroupsExpanded
                     Image(systemName: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                 }
             }
@@ -259,11 +259,11 @@ struct AccountsListView: View {
     
     private func toggleAllSections() {
         withAnimation {
-            let anyExpanded = isDebitExpanded || isGoalsExpanded || isBudgetsExpanded || isDebtsExpanded || isGroupsExpanded
+            let anyExpanded = isDebitExpanded || isGoalsExpanded || isLimitsExpanded || isDebtsExpanded || isGroupsExpanded
             let newState = !anyExpanded
             isDebitExpanded = newState
             isGoalsExpanded = newState
-            isBudgetsExpanded = newState
+            isLimitsExpanded = newState
             isDebtsExpanded = newState
             isGroupsExpanded = newState
         }
@@ -404,10 +404,10 @@ struct AccountRow: View {
             
         case .limit:
             if let target = account.targetAmount {
-                let isOverBudget = currentBalance > target
+                let isOverLimit = currentBalance > target
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                        .foregroundColor(isOverBudget ? .red : .primary)
+                        .foregroundColor(isOverLimit ? .red : .primary)
                     
                     Text("/ \(target.formattedCurrency(symbol: currencySymbol))")
                         .font(.caption2)

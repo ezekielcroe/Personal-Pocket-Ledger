@@ -23,7 +23,7 @@ nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     /// - For credit accounts: balance increases with outflows (debt/spending), decreases with inflows (payments)
     var isCredit: Bool = false
     
-    /// Optional target amount for goal tracking, budget limits, or debt payoff.
+    /// Optional target amount for goal tracking, spending limits, or debt payoff.
     /// - For debit accounts: represents a savings goal to reach
     /// - For limit accounts: represents a spending limit
     /// - For debt accounts: typically nil or 0 (payoff goal)
