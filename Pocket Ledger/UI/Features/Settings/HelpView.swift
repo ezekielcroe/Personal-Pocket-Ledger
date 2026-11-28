@@ -108,7 +108,7 @@ struct HelpView: View {
                             icon: "keyboard.fill",
                             color: .primary,
                             title: "Power User Features",
-                            subtitle: "Templates, Shortcuts & Deep Linking."
+                            subtitle: "Templates, reminders & keyboard shortcuts."
                         )
                     }
                 }
@@ -811,9 +811,9 @@ struct PowerUserGuideView: View {
                                description: "A template is a pre-filled transaction form. Create one for anything you record repeatedly: rent, salary, a weekly grocery run, a subscription.")
                 GuideDetailRow(icon: "bell.fill", color: .blue,
                                title: "Scheduled reminders",
-                               description: "Attach a reminder schedule to a template — daily, weekly on a chosen day, or monthly on a chosen date. At that time, a notification arrives.")
+                               description: "Attach a reminder schedule to a template — daily, weekly on a chosen day, or monthly on a chosen date. At that time, a notification arrives. A monthly reminder on the 29th–31st comes on the last day of shorter months.")
                 GuideDetailRow(icon: "arrow.forward.circle.fill", color: .green,
-                               title: "Deep linking",
+                               title: "Open from the reminder",
                                description: "Tapping the notification opens Pocket Ledger directly into the pre-filled form for that template. Review it, adjust the amount if needed, and tap Save. Done in seconds.")
             }
             
