@@ -15,17 +15,21 @@ Pocket Ledger is an offline-first personal finance app for iPhone and iPad (Swif
 
 **Assumed critical flows** (inferred from the README and code, not confirmed): recording transactions and transfers, account and group balances, reconciliation, switching books, backup and restore, and iCloud sync.
 
-**Branch:** `deslopify/2026-11-28`. It branches from `final` after this session's feature work was committed there as `61943a9`. Each cleanup and fix is its own commit (17 commits). Nothing has been pushed or merged.
+**Branch:** `deslopify/2026-11-28`. It branches from `final` after this session's feature work was committed there as `61943a9`. Each cleanup and fix is its own commit (41 commits). Nothing has been pushed or merged.
+
+**Second round (after your answers):** all eight questions are decided and built, the UX recommendations are done, and the remaining cleanup is done. See *Your decisions*, *UX/UI recommendations* and *Remaining cleanup* below.
 
 ## How to run and verify
 
 - Open `Pocket Ledger.xcodeproj` in Xcode 27 and run the `Pocket Ledger` scheme.
 - Tests: `xcodebuild test -project "Pocket Ledger.xcodeproj" -scheme "Pocket Ledger" -destination "platform=iOS Simulator,name=iPhone Duo"`. Any iOS 27.2 simulator works; the test target requires 27.2.
-- **Result now:** the build has zero warnings and all 75 tests pass (57 existed at the start of this pass).
+- **Result now:** the build has zero warnings and all 90 tests pass (57 existed at the start of this pass).
 - **Manually checked in the iPhone Duo simulator:**
   - launch with the original data intact;
   - Accounts, Reconcile and the More split view;
-  - a deliberately damaged book file is set aside and the user is told (the simulator's data was restored afterwards).
+  - a deliberately damaged book file is set aside and the user is told (the simulator's data was restored afterwards);
+  - second round: the Transactions split view (empty state and detail column placeholder) and the shared search field in the account picker, with the Duo open.
+- **Not checked by hand:** the transaction detail column with real transactions in it, the new delete dialogs, the Erase alert, the app-lock cover, and reminders firing on the last day of short months (the scheduling maths is unit-tested).
 
 ## Changes made
 
@@ -38,6 +42,13 @@ Behaviour-preserving changes:
 | `d7e743f` | Replaced changelog-style "FIX/NEW/CHANGED" comments and references to the old `BudgetApp` name with comments that describe the code. Corrected a comment that misdescribed group "depth" (it's the height below a group). Removed meaningless `public` modifiers, and applied the theme once instead of twice. |
 | `38811db` | Collapsed four copies of the "accounts of type X, A to Z" list into one helper. |
 | `bb8059f` | Detail and edit screens now read the cached balance instead of recalculating it from every transaction about 10 times per render. |
+| `98b940f` | One copy each of the instalment maths, days since reconciled, the current fiscal month and money in/out per period (each existed two or three times). Shared formatters instead of new ones on every redraw. `AccountStats` trimmed to what's shown. Sheets no longer re-inject environment objects. |
+| `1bde81c` | The Transactions tab's grouping is now `TransactionGrouper`, a pure, tested type. One `SearchField` and one `FloatingAddButton` replace three search bars and two add buttons. |
+| `54a0e9b` | `HelpView` split into one file per guide (`UI/Features/Settings/Help`). |
+| `9150ed1` | `InsightsView` split by card; its bar, row and saved-view sheets have their own files. |
+| `f22c27e` | `AccountDetailView` split into status, progress and activity files. Account conversions moved into `AccountStore`. |
+| `a42b4d9` | Saving a transfer moved from the form into `TransactionStore.addTransfer`/`updateTransfer`. |
+| `6495a19` | `AddTransactionView` split into rows, suggestions, rules and saving files. |
 
 Bug fixes (each commit fixes one bug, unless noted):
 
@@ -55,6 +66,15 @@ Bug fixes (each commit fixes one bug, unless noted):
 | `317ea23` | Keyboard shortcut names match the tabs they open, and ⌘4/⌘5 now open Insights and More. |
 | `6fb842b` | The default tab is applied once per launch. |
 | `e791645` | A failed save now shows an alert instead of only printing to the developer log. |
+| `4a0ac60` | A non-credit account with a target of 0 or less is Debit, not Debt (Q8). |
+| `ad388f4` | The app locks only when it goes to the background (Q4). A plain cover hides balances while the app is inactive, so the app switcher stays private. |
+| `21328e0` | ⌘A adds an account only on the Accounts tab; elsewhere it's Select All again (Q7). |
+| `c83cab0` | Every new book starts with the default categories, which now live in one list, `Category.starterSet` (Q5). |
+| `1e05575` | Erase Current Book wipes the whole book and resets categories to the defaults, cancels its reminders, says exactly what goes, and offers Back Up First (Q1). |
+| `235bdf9` | System categories are hidden from Manage Categories and can't be edited. A category's type can still change; editing a transaction whose category no longer matches asks for a new one (Q2). |
+| `3dd2c9d` | Limit accounts are labelled as all-time ("Limit Used", "Limit"), not monthly (Q3). |
+| `851b378` | Monthly reminders on the 29th–31st also fire on the last day of shorter months (Q6). |
+| `6afb332` | Insights uses today's date each time it recalculates, and updates when categories, groups or the fiscal start day change. |
 
 ## Bugs found
 
@@ -76,25 +96,29 @@ Bug fixes (each commit fixes one bug, unless noted):
 | Low | The default tab could bounce you away from Accounts when the main view reappeared. | `ContentView` | **Fixed** |
 | Low | The group total explanation text depended only on the first account in the book. | `AccountGroupDetailView` | **Fixed** |
 | Low | The debt "Payoff Goal" always showed "$". | `AccountDetailView` | **Fixed** |
-| Low | Insights' "current period" is fixed when the screen first loads, so it goes stale if the app stays open past midnight or month end. It also doesn't recalculate when categories, groups or the fiscal start day change elsewhere. | `InsightsViewModel` | Not fixed: low impact, and best handled together with the planned Insights split (see Remaining cleanup). |
-| Low | A monthly reminder set for the 29th–31st doesn't fire in shorter months. | `NotificationManager` / `EditTemplateView` | Needs decision (Q6) |
-| Low | Template, category and account names aren't trimmed, and a template can be saved with an empty name. | Several forms | Not fixed; offered as part of the UX batch below. |
+| Medium | Erase Current Book deleted accounts and groups as well as transactions, but kept templates whose reminders kept firing for deleted accounts. | `AccountStore.resetActiveBook` | **Fixed** (Q1) |
+| Low | Insights' "current period" is fixed when the screen first loads, so it goes stale if the app stays open past midnight or month end. It also doesn't recalculate when categories, groups or the fiscal start day change elsewhere. | `InsightsView` | **Fixed** |
+| Low | A monthly reminder set for the 29th–31st doesn't fire in shorter months. | `NotificationManager` | **Fixed** (Q6) |
+| Low | Template, category and account names aren't trimmed, and a template can be saved with an empty name. | Several forms | **Fixed**: trimmed in the stores; template names required. |
+| Low | ⌘A overrode Select All in text fields. | `PocketLedgerApp` | **Fixed** (Q7) |
 
 Checked and found **not** to be bugs:
 - Edit Account's number formatter keeps two decimal places.
 - Converting between Goal/Debit and Limit/Debt keeps the credit setting, so balances stay correct.
 - The fiscal start day is always 1–28.
 
-## Questions for you
+## Your decisions
 
-1. **"Erase Current Book" deletes more than it says.** The alert says it deletes "all transactions". It also deletes every account and group. It keeps categories, templates (which then point at deleted accounts, and whose reminders keep firing), saved filters and buckets. Which do you intend: delete transactions only, or wipe the whole book clean? I'd make it a full wipe with accurate wording, plus an offer to make a backup first.
-2. **System categories can be edited and deleted.** The Transfer and Reconciliation Adjustment categories appear in Manage Categories. They can be renamed or deleted with a swipe and no confirmation, and any category's Inflow/Outflow type can be flipped after it has transactions. Should system categories be hidden or locked, and should a type change be blocked once a category is used?
-3. **Limit accounts.** The detail screen labels a Limit account's balance "Spent This Period", and Edit calls it a "monthly limit". The balance actually covers all time and never resets. Is it meant to reset each period? If so, that's a feature to build; if not, the labels should change.
-4. **App lock triggers on "inactive".** Pulling down Control Center or the notification shade locks the app, and the Face ID prompt itself can briefly make the app inactive. Is that strict behaviour intended, or should it lock only when the app goes to the background?
-5. **New books start with no categories.** Only the very first book gets the defaults (Food, Housing, Lifestyle, Income). Should every new book get them too?
-6. **Monthly reminders on the 29th–31st** skip months that don't have that day. Should they fall back to the last day of the month?
-7. **⌘A means "Add Account".** On iPad and Mac that overrides Select All in text fields. Do you want to keep it, or move it (for example to ⇧⌘A)?
-8. **Non-credit account with a target of 0 or less** is classified as Debt. The app can't create one today, but restored or synced data could contain one. Should it count as Debit instead?
+All eight questions are answered and built.
+
+1. **Erase Current Book** wipes the whole book. Categories go back to the defaults, the book's reminders are cancelled, and the alert lists what goes and offers Back Up First. With iCloud Sync on, it also says the book is erased on other devices.
+2. **System categories** are hidden from Manage Categories and can't be edited through the store. Type changes aren't blocked. A transaction whose category no longer matches its type keeps the category until it's edited; then the category is cleared and a valid one must be picked. The Edit Category screen explains this when the type changes.
+3. **Limit accounts** show all-time figures. Labels now say "Limit Used", "Limit" and "Used", and say the balance doesn't reset.
+4. **App lock** happens only on going to the background. While the app is merely inactive (Control Center, a notification, the Face ID prompt), a plain cover hides balances without asking for Face ID. This keeps balances out of the app switcher, which the old behaviour also did.
+5. **Default categories** go into every new book. They're defined once, in `Category.starterSet` (`Domain/Models/Category.swift`), ready for you to rework. Existing books aren't changed.
+6. **Monthly reminders** on the 29th–31st fire on the last day of shorter months. One-off reminders are scheduled 12 months ahead and topped up whenever the book opens.
+7. **⌘A** adds an account only while the Accounts tab is open.
+8. **Non-credit account with a target of 0 or less** is Debit.
 
 ## Tests added
 
@@ -110,6 +134,11 @@ Checked and found **not** to be bugs:
   - rebuilding the book list from book files;
   - decoding older files and legacy tag migration.
 - `TransactionListTests` (new): the archive cutoff matches the month sections, and bulk delete removes transfer partners and refreshes balances.
+- Second round:
+  - `LedgerCoreTests`: erase, name trimming, account conversions, instalment plans, reconciliation freshness, fiscal-month flows, monthly averages, Debit for a zero target;
+  - `ReminderTests` (new): last-day-of-month reminders;
+  - `TransactionListTests`: section grouping, search, net flow, transfers created and edited as a pair;
+  - `SyncRecordsTests`: a book with categories of the user's own isn't an "unused starter book".
 - From this session's feature work: `SyncRecordsTests`, `ExportTests`.
 - Existing: `MathParserTests`, `InsightsEngineTests`, `RemarkMatcherTests`, `EntrySuggestionsTests`.
 
@@ -117,57 +146,29 @@ Not covered by automated tests: the SwiftUI screens themselves, and live CloudKi
 
 ## Remaining cleanup
 
-Work identified but not done. These are large, behaviour-neutral refactors that are better done deliberately than squeezed into this pass.
+Everything listed in the first round is done:
 
-| Area | Proposal | Effort |
-|------|----------|--------|
-| Oversized views | Split `AddTransactionView` (about 1,100 lines) into amount field, remark field, category chips, saved banner and a form model. Move the transfer save logic into the store. | Large |
-| | `AccountDetailView` (about 1,000 lines): split into conversion, reconciliation status, target progress, installment plan, statistics and archive sections. Move account conversions into the store. | Medium |
-| | `InsightsView` (about 1,000 lines): give each card its own file, as well as `AllocationBar`, `BreakdownBarRow` and the preset sheets. | Medium |
-| | `HelpView` (about 1,000 lines): one file per guide. | Small |
-| | `TransactionListView`: move the grouping into a pure, testable `TransactionGrouper`. | Medium |
-| Duplicated UI logic | Balance colour by account type is implemented five times, and type colours disagree (debit is green in one place and neutral in another; "Budget" versus "Limit" in Add Account). Other duplicates: days since reconciled (three copies), fiscal period range (three), installment maths (three), three search bars and two floating add buttons. | Medium |
-| Formatters | Date and number formatters are created inline during rendering; cache them. | Small |
-| Sheets | Several sheets re-inject environment objects they already inherit. | Small |
-| `AccountStats` | Daily, weekly and yearly averages are calculated but never shown. | Small |
+| Area | Done |
+|------|------|
+| Oversized views | `AddTransactionView`, `AccountDetailView`, `InsightsView` and `HelpView` are split; transfer saving and account conversions moved into the stores; `TransactionGrouper` is pure and tested. The largest file is now `AccountStore` (about 730 lines). |
+| Duplicated UI logic | Balance and type colours, type names, days since reconciled, the fiscal period, instalment maths, search bars and add buttons each exist once. |
+| Formatters | Cached in `Formatters`. |
+| Sheets | No longer re-inject environment objects. |
+| `AccountStats` | Only the shown figures remain. |
+
+Still open, by choice:
+- The view splits use extensions, so members those files share are `internal` rather than `private`. Pulling each card into its own small view with explicit inputs would tighten that, but it's a larger change.
+- `ReconcileView` (about 600 lines) and `FilterSheet` (about 500) weren't on the list and are left as they are.
 
 ## UX/UI recommendations
 
-All open for discussion. Ordered by impact on the critical flows.
+All agreed and done.
 
-1. **Confirm destructive swipes.**
-   - **Issue:** swiping deletes categories, account groups and archived accounts immediately, with no confirmation and no undo.
-   - **Effect:** one stray swipe deletes a category used by hundreds of transactions; they then show "Unknown".
-   - **Suggestion:** a confirmation that names the item, like Delete Book already has.
-   - **Effort:** small.
-2. **Protect system categories** (depends on question 2).
-   - **Issue:** Transfer and Reconciliation Adjustment can be renamed or deleted.
-   - **Effect:** transfers and plugs lose their category.
-   - **Suggestion:** hide them from Manage Categories, or show them locked.
-   - **Effort:** small.
-3. **Honest labels on Limit accounts** (depends on question 3).
-   - **Issue:** "Spent This Period" and "monthly limit" describe something the app doesn't do.
-   - **Effect:** users expect a monthly reset that never comes.
-   - **Effort:** small for wording; large for a real reset.
-4. **Batch of small form fixes.**
-   - **Issue:** names aren't trimmed, and an empty template name can be saved.
-   - **Suggestion:** trim names and require a non-empty name.
-   - **Effort:** small.
-5. **Insights empty state.**
-   - **Issue:** with no data, the Trend chart shows bare month labels across an empty plot.
-   - **Suggestion:** show the same "No data for this period" message the breakdown card uses.
-   - **Effort:** small.
-6. **One look per account type.**
-   - **Issue:** type colours and names differ between screens.
-   - **Suggestion:** use `Account+UI.swift` everywhere.
-   - **Effort:** medium; overlaps with Remaining cleanup.
-7. **Help copy.**
-   - **Issue:** the guide mentions "Shortcuts", but the app has no Shortcuts actions.
-   - **Suggestion:** remove the mention, or build the actions.
-   - **Effort:** small.
-8. **Wide-screen polish** (from the iPhone Duo work).
-   - **Issue:** Transactions and Templates are still single stretched lists on wide screens.
-   - **Suggestion:** a split view with the transaction detail on the right, like Accounts.
-   - **Effort:** medium.
-
-Items 1, 2, 4, 5 and 7 can go together as one small batch once you've answered questions 1–3.
+1. **Confirm destructive swipes** (`e6453d8`). Categories, groups, archived accounts, templates and bulk-deleted transactions now ask first, naming the item and what depends on it. A category in use offers Archive Instead. A single transaction swipe still deletes at once, as in Mail.
+2. **Protect system categories** (`235bdf9`).
+3. **Honest Limit labels** (`3dd2c9d`).
+4. **Form fixes** (`e20eb1c`). Names are trimmed and template names are required.
+5. **Insights empty state** (`15df163`).
+6. **One look per account type** (`b374d47`). Every screen takes names, icons and colours from `Account+UI.swift`.
+7. **Help copy** (`59ead21`).
+8. **Wide-screen polish** (`e240ff7`). Transactions shows the tapped transaction beside the list, with From/To for transfers and Edit, Duplicate and Delete. Templates keep a readable width and show when each reminder fires.
