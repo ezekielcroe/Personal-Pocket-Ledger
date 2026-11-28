@@ -140,7 +140,7 @@ struct AccountGroupDetailView: View {
     private var balanceCalculationExplanation: String {
         let ids = accountStore.allAccountIDs(in: liveGroup)
         let hasDebit = ids.contains { id in accountStore.accounts.first(where: { $0.id == id })?.isCredit == false }
-        let hasCredit = ids.contains { _ in accountStore.accounts.first(where: { $0.id == $0.id })?.isCredit == true }
+        let hasCredit = ids.contains { id in accountStore.accounts.first(where: { $0.id == id })?.isCredit == true }
         if hasDebit && hasCredit { return "Group total = Debit accounts (+) minus Credit accounts (−)." }
         else if hasCredit { return "Group total = Sum of all credit balances." }
         else { return "Group total = Sum of all debit balances." }
