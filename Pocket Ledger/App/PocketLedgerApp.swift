@@ -92,6 +92,14 @@ struct PocketLedgerApp: App {
                     LockView(isLocked: $isLocked)
                         .zIndex(3)
                         .transition(.opacity)
+                } else if isAppLockEnabled && scenePhase != .active {
+                    // Hides balances in the app switcher, and while Control
+                    // Center or a notification is pulled down, without
+                    // asking for Face ID again when the app comes back.
+                    Color(.systemBackground)
+                        .ignoresSafeArea()
+                        .overlay { Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary) }
+                        .zIndex(3)
                 }
             }
             .animation(.easeOut(duration: 0.2), value: accountStore.isLoaded)
@@ -119,7 +127,9 @@ struct PocketLedgerApp: App {
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .inactive || newPhase == .background {
-                    if isAppLockEnabled { isLocked = true }
+                    // Lock only on leaving the app. "Inactive" also covers
+                    // Control Center and the Face ID prompt itself.
+                    if newPhase == .background && isAppLockEnabled { isLocked = true }
                     // Bypass the debounce and flush any pending writes immediately.
                     accountStore.saveImmediately()
                     transactionStore.saveImmediately()
