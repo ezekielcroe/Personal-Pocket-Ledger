@@ -86,6 +86,11 @@
 		AA23420B1D0DAC9F0C7E868B /* InterfaceGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA799B4A76A77F56E1EDB4A0 /* InterfaceGuideView.swift */; };
 		AA92B9BE762609FD871D5DF6 /* PowerUserGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AADB5C13D006BE89276D2D77 /* PowerUserGuideView.swift */; };
 		AA4D18BCCA80243BD6B261E5 /* HelpComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA405C156DFE322F5249FB77 /* HelpComponents.swift */; };
+		AA50AEBA50A20D194CA9C670 /* InsightsView+Summary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA93BEF87F56DCAEA033387B /* InsightsView+Summary.swift */; };
+		AA64DF115D107C14603526C0 /* InsightsView+Breakdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA96C5EF158917E7DDDA4C2F /* InsightsView+Breakdown.swift */; };
+		AACA7A7E4E4CDB933FFDE88F /* InsightsView+Lookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA13E98769C235E5ABF6B258 /* InsightsView+Lookup.swift */; };
+		AA568981A4444F5EE8962DA7 /* InsightCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8D4EF1F188DCA79E1C3384 /* InsightCards.swift */; };
+		AA31C353F7AF912B4AF4A638 /* PresetSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2B3BD20B7692AA2B4BF6EF /* PresetSheets.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -180,6 +185,11 @@
 		AA799B4A76A77F56E1EDB4A0 /* InterfaceGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceGuideView.swift; sourceTree = "<group>"; };
 		AADB5C13D006BE89276D2D77 /* PowerUserGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerUserGuideView.swift; sourceTree = "<group>"; };
 		AA405C156DFE322F5249FB77 /* HelpComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpComponents.swift; sourceTree = "<group>"; };
+		AA93BEF87F56DCAEA033387B /* InsightsView+Summary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InsightsView+Summary.swift"; sourceTree = "<group>"; };
+		AA96C5EF158917E7DDDA4C2F /* InsightsView+Breakdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InsightsView+Breakdown.swift"; sourceTree = "<group>"; };
+		AA13E98769C235E5ABF6B258 /* InsightsView+Lookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InsightsView+Lookup.swift"; sourceTree = "<group>"; };
+		AA8D4EF1F188DCA79E1C3384 /* InsightCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCards.swift; sourceTree = "<group>"; };
+		AA2B3BD20B7692AA2B4BF6EF /* PresetSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetSheets.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -311,6 +321,11 @@
 				FE225B8A3098DAC600348874 /* InsightDrillDownView.swift */,
 				FE225B8B3098DAC600348874 /* InsightsView.swift */,
 				FE225B8C3098DAC600348874 /* InsightsViewModel.swift */,
+				AA93BEF87F56DCAEA033387B /* InsightsView+Summary.swift */,
+				AA96C5EF158917E7DDDA4C2F /* InsightsView+Breakdown.swift */,
+				AA13E98769C235E5ABF6B258 /* InsightsView+Lookup.swift */,
+				AA8D4EF1F188DCA79E1C3384 /* InsightCards.swift */,
+				AA2B3BD20B7692AA2B4BF6EF /* PresetSheets.swift */,
 			);
 			path = Analysis;
 			sourceTree = "<group>";
@@ -658,6 +673,11 @@
 				AA23420B1D0DAC9F0C7E868B /* InterfaceGuideView.swift in Sources */,
 				AA92B9BE762609FD871D5DF6 /* PowerUserGuideView.swift in Sources */,
 				AA4D18BCCA80243BD6B261E5 /* HelpComponents.swift in Sources */,
+				AA50AEBA50A20D194CA9C670 /* InsightsView+Summary.swift in Sources */,
+				AA64DF115D107C14603526C0 /* InsightsView+Breakdown.swift in Sources */,
+				AACA7A7E4E4CDB933FFDE88F /* InsightsView+Lookup.swift in Sources */,
+				AA568981A4444F5EE8962DA7 /* InsightCards.swift in Sources */,
+				AA31C353F7AF912B4AF4A638 /* PresetSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
