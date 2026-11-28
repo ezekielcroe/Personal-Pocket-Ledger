@@ -20,6 +20,8 @@ struct RemarkTrendChart: View {
     let points: [TrendPoint]
     let currencySymbol: String
     var typical: Decimal? = nil
+    /// The bar colour; Insights passes the Spent or Income colour.
+    var tint: Color = .accentColor
     @State private var selectedLabel: String?
 
     var body: some View {
@@ -44,7 +46,7 @@ struct RemarkTrendChart: View {
                         ) {
                             VStack(spacing: 2) {
                                 Text(point.isInProgress ? "\(point.label) (so far)" : point.label)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundColor(.secondary)
                                 Text(point.amount.formattedCurrency(symbol: currencySymbol))
                                     .font(.caption)
@@ -56,7 +58,7 @@ struct RemarkTrendChart: View {
                             .background(
                                 RoundedRectangle(cornerRadius: 6)
                                     .fill(Color(.secondarySystemBackground))
-                                    .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
+                                    .strokeBorder(Color.primary.opacity(0.08))
                             )
                         }
                 }
@@ -68,7 +70,7 @@ struct RemarkTrendChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .annotation(position: .top, alignment: .leading) {
                         Text("Typical")
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundColor(.secondary)
                     }
                     .accessibilityLabel("Typical")
@@ -80,19 +82,19 @@ struct RemarkTrendChart: View {
             AxisMarks(position: .trailing) { _ in
                 AxisGridLine()
                 AxisValueLabel()
-                    .font(.caption2)
+                    .font(.caption)
             }
         }
         .chartXAxis {
             AxisMarks { _ in
                 AxisValueLabel()
-                    .font(.caption2)
+                    .font(.caption)
             }
         }
     }
 
     private func barColor(for point: TrendPoint) -> Color {
-        let base = Color.teal
+        let base = tint
         if let selectedLabel, selectedLabel != point.label { return base.opacity(0.35) }
         return point.isInProgress ? base.opacity(0.55) : base
     }
@@ -141,7 +143,7 @@ struct ManageBucketsView: View {
                                 if let count = matchCount(for: bucket) {
                                     Text("\(count)")
                                         .font(.caption.monospacedDigit())
-                                        .foregroundColor(count == 0 ? .orange : .secondary)
+                                        .foregroundStyle(.secondary)
                                         .accessibilityLabel("\(count) transactions")
                                 }
                             }
@@ -201,6 +203,7 @@ struct EditBucketView: View {
     @State private var name: String = ""
     @State private var terms: [String] = []
     @State private var newTerm: String = ""
+    @State private var showsMissing = false
     @State private var corpus: RemarkCorpus?
     @FocusState private var isTermFieldFocused: Bool
 
@@ -214,6 +217,9 @@ struct EditBucketView: View {
         Form {
             Section(header: Text("Name")) {
                 TextField("e.g. Coffee", text: $name)
+                if showsMissing, let missing = missingReason {
+                    MissingFieldNote(text: missing)
+                }
             }
 
             Section(header: Text("Terms"), footer: Text(bucketTermSyntaxHelp)) {
@@ -242,7 +248,7 @@ struct EditBucketView: View {
                             addTerm(newTerm)
                         } label: {
                             Image(systemName: "plus.circle.fill")
-                                .foregroundColor(.green)
+                                .foregroundStyle(Color.confirmed)
                         }
                         .disabled(RemarkMatcher.parse(newTerm) == nil)
                         .accessibilityLabel("Add term")
@@ -278,8 +284,9 @@ struct EditBucketView: View {
                 Button("Cancel") { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(!canSave)
+                Button("Save") {
+                    if canSave { save() } else { showsMissing = true; Haptics.notify(.warning) }
+                }
             }
         }
         .onAppear {
@@ -330,7 +337,7 @@ struct EditBucketView: View {
         }
     }
 
-    /// "42", "no matches" (orange) or "invalid" for a term.
+    /// "42", "no matches" (in the caution colour) or "invalid" for a term.
     @ViewBuilder
     private func termCountLabel(for raw: String) -> some View {
         if let term = RemarkMatcher.parse(raw) {
@@ -338,13 +345,13 @@ struct EditBucketView: View {
                 let count = corpus.count(matching: term)
                 Text(count == 0 ? "no matches" : "\(count)")
                     .font(.caption.monospacedDigit())
-                    .foregroundColor(count == 0 ? .orange : .secondary)
+                    .foregroundStyle(count == 0 ? Color.caution : Color.secondary)
                     .accessibilityLabel(count == 0 ? "no matches" : "\(count) transactions")
             }
         } else {
-            Text("not a valid term")
+            Label("Not a valid term", systemImage: "exclamationmark.circle")
                 .font(.caption)
-                .foregroundColor(.orange)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -362,8 +369,12 @@ struct EditBucketView: View {
             }
     }
 
-    private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && !terms.isEmpty
+    private var canSave: Bool { missingReason == nil }
+
+    private var missingReason: String? {
+        if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter a bucket name" }
+        if terms.isEmpty { return "Add at least one term" }
+        return nil
     }
 
     private func addTerm(_ raw: String) {

@@ -17,7 +17,7 @@ extension InsightsView {
     var remarkLookupSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Remark Lookup")
+                Text("Look Up a Remark")
                     .font(.headline)
                 Spacer()
                 NavigationLink(destination: ManageBucketsView()) {
@@ -43,8 +43,7 @@ extension InsightsView {
                 }
             }
             .padding(10)
-            .background(Color(.secondarySystemBackground))
-            .cornerRadius(10)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             let term = viewModel.lookupTerm.trimmingCharacters(in: .whitespaces)
             if !term.isEmpty, let stats = viewModel.lookup {
@@ -63,7 +62,7 @@ extension InsightsView {
                             lookupStat(label: "Count", value: "\(stats.count)")
                             lookupStat(label: "Average", value: stats.average.formattedCurrency(symbol: currencySymbol))
                             Image(systemName: "chevron.right")
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                     }
@@ -76,7 +75,7 @@ extension InsightsView {
                 bucketSaveRow(for: term)
             }
         }
-        .padding(.horizontal)
+        .insightCard()
     }
 
     func lookupStat(label: String, value: String) -> some View {
@@ -88,7 +87,7 @@ extension InsightsView {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(label)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)

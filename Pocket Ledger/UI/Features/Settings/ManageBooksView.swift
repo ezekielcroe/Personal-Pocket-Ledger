@@ -34,7 +34,7 @@ struct ManageBooksView: View {
                             Spacer()
                             if accountStore.activeBook?.id == book.id {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.tint)
                             }
                         }
                     }
@@ -46,7 +46,7 @@ struct ManageBooksView: View {
                         } label: {
                             Label("Rename", systemImage: "pencil")
                         }
-                        .tint(.blue)
+                        .tint(.accentColor)
                     }
                     .swipeActions(edge: .trailing) {
                         if accountStore.activeBook?.id != book.id {
@@ -68,37 +68,42 @@ struct ManageBooksView: View {
                     newBookName = ""
                     showingAddAlert = true
                 } label: {
-                    Image(systemName: "plus")
+                    Label("New Book", systemImage: "plus")
                 }
             }
         }
         .alert("New Book", isPresented: $showingAddAlert) {
-            TextField("Book Name", text: $newBookName)
+            TextField("e.g. Side business", text: $newBookName)
             Button("Cancel", role: .cancel) { }
-            Button("Create") {
+            Button("Create Book") {
                 let name = newBookName.trimmingCharacters(in: .whitespaces)
                 if !name.isEmpty {
                     accountStore.createBook(name: name, transactionStore: transactionStore)
                 }
             }
+        } message: {
+            Text("Name the book. Each book keeps its own accounts and transactions.")
         }
         .alert("Rename Book", isPresented: $showingRenameAlert) {
-            TextField("New Name", text: $renameBookName)
+            TextField("Book name", text: $renameBookName)
             Button("Cancel", role: .cancel) { }
-            Button("Save") {
+            Button("Rename") {
                 let name = renameBookName.trimmingCharacters(in: .whitespaces)
                 if let book = bookToRename, !name.isEmpty {
                     accountStore.renameBook(book, to: name)
                 }
             }
+        } message: {
+            Text("Enter the book's new name.")
         }
-        .alert("Delete Book?", isPresented: $showingDeleteAlert, presenting: bookToDelete) { book in
+        .alert(bookToDelete.map { "Delete “\($0.name)”?" } ?? "Delete book?",
+               isPresented: $showingDeleteAlert, presenting: bookToDelete) { book in
             Button("Cancel", role: .cancel) { }
-            Button("Delete", role: .destructive) {
+            Button("Delete Book", role: .destructive) {
                 accountStore.deleteBook(book, transactionStore: transactionStore)
             }
         } message: { book in
-            Text("Are you sure you want to delete '\(book.name)'? This will permanently erase all transactions in this book.")
+            Text("Every account and transaction in this book is erased. This can't be undone.")
         }
     }
 

@@ -70,8 +70,8 @@ struct HotkeyDisplayRow: View {
             HStack(spacing: 4) {
                 ForEach(keys, id: \.self) { key in
                     Text(key)
-                        .font(.system(.subheadline, design: .monospaced))
-                        .fontWeight(.bold)
+                        .font(.subheadline.monospacedDigit())
+                        .fontWeight(.semibold)
                         .foregroundColor(.primary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 5)
@@ -103,7 +103,7 @@ struct SwipeGuideRow: View {
                 Text(action)
             }
             .font(.subheadline)
-            .fontWeight(.bold)
+            .fontWeight(.semibold)
             .foregroundColor(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)

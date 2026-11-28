@@ -14,13 +14,13 @@ struct TaxonomyGuideView: View {
         List {
             Section(header: Text("The Orthogonal Strategy"),
                     footer: Text("Three independent dimensions of information. Each answers a different question.")) {
-                GuideDetailRow(icon: "building.columns.fill", color: .blue,
+                GuideDetailRow(icon: "building.columns.fill", color: .accentColor,
                                title: "Account — Where",
                                description: "Which of your accounts was involved? (e.g. Amex Gold, Main Checking, Cash Wallet)")
-                GuideDetailRow(icon: "folder.fill", color: .orange,
+                GuideDetailRow(icon: "folder.fill", color: .accentColor,
                                title: "Category — What",
                                description: "What is the broad nature of this transaction? (e.g. Housing, Food, Transport, Income)")
-                GuideDetailRow(icon: "text.alignleft", color: .purple,
+                GuideDetailRow(icon: "text.alignleft", color: .accentColor,
                                title: "Remark — Who / Why",
                                description: "The specific detail: who you paid, in plain words (Starbucks, Client lunch), and optionally why, as a #tag (#work, #datenight). One field, two kinds of detail.")
             }
@@ -52,7 +52,7 @@ struct TaxonomyGuideView: View {
                             .foregroundColor(.secondary)
                     }
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "magnifyingglass").foregroundColor(.blue)
+                        Image(systemName: "magnifyingglass").foregroundStyle(.tint)
                         Text("Result: Searching 'Starbucks' in Transactions finds every coffee run, with the total right there.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
@@ -92,7 +92,7 @@ struct TaxonomyGuideView: View {
                         .foregroundColor(.secondary)
                     Divider()
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "clock.arrow.2.circlepath").foregroundColor(.teal)
+                        Image(systemName: "clock.arrow.2.circlepath").foregroundStyle(.tint)
                         Text("Buckets are searches, not labels. Add a term today and it retroactively groups every matching transaction you've ever recorded.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)

@@ -25,10 +25,11 @@ extension AccountDetailView {
                 VStack(spacing: 12) {
                     HStack {
                         Image(systemName: "lock.open.fill")
-                            .font(.title)
-                            .foregroundColor(.green)
+                            .font(.title2)
+                            .foregroundStyle(Color.confirmed)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading) {
-                            Text("Goal Reached!")
+                            Text("Goal Reached")
                                 .font(.headline)
                             Text("Unlock these funds to spend them.")
                                 .font(.caption)
@@ -39,14 +40,11 @@ extension AccountDetailView {
                     Button {
                         accountStore.convertGoalToDebit(liveAccount.id)
                     } label: {
-                        Text("Convert to Spending Account")
-                            .fontWeight(.semibold)
+                        Text("Unlock as a Debit Account")
                             .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.green)
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
                 .padding(.vertical, 4)
             }
@@ -60,19 +58,20 @@ extension AccountDetailView {
             Section {
                 VStack(spacing: 12) {
                     HStack {
-                        Image(systemName: "snowflake")
-                            .font(.title)
-                            .foregroundColor(.blue) // Cold/Frozen metaphor
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Color.problem)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading) {
-                            Text("Limit Exceeded")
+                            Text("Over the Limit")
                                 .font(.headline)
-                            Text("Freeze spending on this account?")
+                            Text("Stop spending on this account?")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                     }
                     
-                    Text("Converting to Debt prevents further outflows until the balance is paid down.")
+                    Text("As a Debt account it takes no more spending, only payments, until the balance is paid down.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,14 +79,11 @@ extension AccountDetailView {
                     Button {
                         accountStore.convertLimitToDebt(liveAccount.id)
                     } label: {
-                        Text("Freeze Account & Convert to Debt")
-                            .fontWeight(.semibold)
+                        Text("Convert to a Debt Account")
                             .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.red) // Warning color
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
                 .padding(.vertical, 4)
             }
@@ -104,7 +100,7 @@ extension AccountDetailView {
                 } label: {
                     HStack {
                         Image(systemName: "arrow.counterclockwise")
-                        Text("Reactivate Limit")
+                        Text("Turn Back into a Limit Account")
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
@@ -118,7 +114,7 @@ extension AccountDetailView {
                     Text("Saving up for something?")
                         .font(.headline)
                     
-                    Text("Lock this account by setting a target amount to convert it into a Goal account.")
+                    Text("Set a target amount and this becomes a Goal account, locked until you reach it.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     
@@ -130,7 +126,6 @@ extension AccountDetailView {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(.blue) // Matches the Goal color theme
                     .padding(.top, 4)
                 }
                 .padding(.vertical, 4)
@@ -142,13 +137,12 @@ extension AccountDetailView {
         
     @ViewBuilder
     var reconciliationStatusSection: some View {
-        Section(header: Text("Verification Status")) {
+        Section(header: Text("Checked Against Your Bank")) {
             HStack(spacing: 12) {
-                // 1. The Light
-                Circle()
-                    .fill(reconciliationColor)
-                    .frame(width: 12, height: 12)
-                    .shadow(color: reconciliationColor.opacity(0.5), radius: 4, x: 0, y: 0)
+                Image(systemName: liveAccount.reconciliationFreshness().symbol)
+                    .font(.title3)
+                    .foregroundStyle(reconciliationColor)
+                    .accessibilityHidden(true)
                 
                 // 2. The Text
                 VStack(alignment: .leading, spacing: 4) {
@@ -179,21 +173,21 @@ extension AccountDetailView {
     }
     
     var reconciliationTitle: String {
-        guard let days = daysSinceReconciliation else { return "Never Reconciled" }
-        
-        if days == 0 { return "Verified Today" }
-        if days == 1 { return "Verified Yesterday" }
-        return "Verified \(days) days ago"
+        guard let days = daysSinceReconciliation else { return "Not checked yet" }
+
+        if days == 0 { return "Checked today" }
+        if days == 1 { return "Checked yesterday" }
+        return "Checked \(days) days ago"
     }
     
     var reconciliationSubtitle: String {
         guard let days = daysSinceReconciliation else {
-            return "Balance accuracy is unverified."
+            return "Compare this balance with your bank to trust it."
         }
-        
-        if days < 7 { return "Balance is fresh and trusted." }
-        if days < 30 { return "It might be time for a quick check." }
-        return "Balance may not match reality."
+
+        if days < 7 { return "This balance matches your bank." }
+        if days < 30 { return "Worth a quick check against your bank." }
+        return "This balance may have drifted from your bank."
     }
     
 }

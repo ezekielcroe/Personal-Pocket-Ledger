@@ -102,7 +102,7 @@ struct PocketLedgerApp: App {
                         .zIndex(3)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: accountStore.isLoaded)
+            .animation(Motion.respectingReduceMotion(Motion.enter), value: accountStore.isLoaded)
             // Wire the two stores together BEFORE loading any data.
             // This ensures the very first loadTransactions call triggers a balance recompute.
             .task {

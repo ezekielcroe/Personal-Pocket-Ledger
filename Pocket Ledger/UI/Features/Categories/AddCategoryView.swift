@@ -21,7 +21,7 @@ struct AddCategoryView: View {
         NavigationStack {
             Form {
                 Section(header: Text("Name")) {
-                    TextField("Category Name", text: $name)
+                    TextField("e.g. Groceries", text: $name)
                         .focused($focusedField, equals: .name)
                         .onSubmit {
                             // When user taps Return on Name, move to Type picker or Emoji
@@ -37,8 +37,8 @@ struct AddCategoryView: View {
                     }
                     .pickerStyle(SegmentedPickerStyle())
                 }
-                Section(header: Text("Emoji")) {
-                    TextField("Emoji (Optional)", text: $emoji)
+                Section(header: Text("Emoji (Optional)")) {
+                    TextField("e.g. 🛒", text: $emoji)
                         .focused($focusedField, equals: .emoji)
                         .onSubmit {
                             // When user taps Return on Emoji, attempt to save
@@ -56,7 +56,8 @@ struct AddCategoryView: View {
                 },
                 onCancel: {
                     dismiss()
-                }
+                },
+                disabledReason: "Enter a category name"
             )
             .onAppear {
                 // Auto-focus on Name field when view appears

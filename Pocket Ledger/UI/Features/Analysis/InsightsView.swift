@@ -70,6 +70,7 @@ struct InsightsView: View {
                 }
                 .padding(.bottom, 32)
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Insights")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { filterMenu }
@@ -151,7 +152,8 @@ struct InsightsView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.body.weight(.semibold))
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.tint)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Previous \(viewModel.periodNoun)")
@@ -173,7 +175,9 @@ struct InsightsView: View {
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.body.weight(.semibold))
-                            .foregroundColor(viewModel.canGoForward ? .blue : .clear)
+                            .foregroundStyle(.tint)
+                            .opacity(viewModel.canGoForward ? 1 : 0)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     .disabled(!viewModel.canGoForward)
@@ -196,7 +200,7 @@ struct InsightsView: View {
     var filterMenu: some View {
         Menu {
             Button { showingFilterSheet = true } label: {
-                Label("Filter Data", systemImage: "line.3.horizontal.decrease.circle")
+                Label("Filter", systemImage: "line.3.horizontal.decrease.circle")
             }
             Button { showingPresetPicker = true } label: {
                 Label("Saved Views", systemImage: "bookmark")
@@ -224,10 +228,14 @@ struct InsightsView: View {
             Button("Edit") { showingFilterSheet = true }
             Button("Clear") { viewModel.resetFilters() }
         }
-        .font(.caption)
-        .padding(10)
-        .background(Color.blue.opacity(0.1))
-        .cornerRadius(8)
+        .font(.subheadline)
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08))
+        }
         .padding(.horizontal)
     }
 

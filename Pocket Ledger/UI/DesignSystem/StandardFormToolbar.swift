@@ -14,102 +14,101 @@ struct ThumbFriendlyFormToolbar: ViewModifier {
     let canSave: Bool
     let onSave: () -> Void
     let onCancel: () -> Void
-    let onSaveAndNew: (() -> Void)? // Optional "Save & Add Another"
-    /// Shown above the buttons while Save is disabled, so the user knows
-    /// what's missing ("Choose a category") instead of facing a grey button.
+    let onSaveAndNew: (() -> Void)? // Optional "Save and Add Another"
+    /// What's missing, in plain words ("Choose a category"). Save stays
+    /// tappable; tapping it while something is missing shows this instead
+    /// of saving.
     let disabledReason: String?
     /// Allow swipe-to-dismiss. Forms pass true only while nothing has been
     /// entered, so a stray swipe can never throw away typed input.
     let allowsInteractiveDismiss: Bool
 
+    /// Set once Save has been tapped with something missing, so the form
+    /// doesn't complain before the person has tried to save.
+    @State private var showsMissing = false
+
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            // 1. Keep Cancel at the top-left
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onCancel)
                 }
             }
-            // 2. Move Save to the bottom (Sticky Footer)
+            // Save sits at the bottom, within reach of a thumb.
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    Divider()
-                    
-                    if !canSave, let disabledReason {
-                        Text(disabledReason)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                VStack(spacing: 12) {
+                    if showsMissing && !canSave {
+                        Label(disabledReason ?? "Fill in the required fields", systemImage: "exclamationmark.circle")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.problem)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 8)
-                            .background(Color(UIColor.systemBackground))
-                            .accessibilityLabel("Save unavailable: \(disabledReason)")
                     }
-                    
-                    if let onSaveAndNew = onSaveAndNew {
-                        // DUAL BUTTON LAYOUT (for Add Transaction)
-                        HStack(spacing: 12) {
-                            Button(action: onSaveAndNew) {
-                                HStack(spacing: 6) {
-                                    Text("Save &")
-                                    Image(systemName: "plus.circle.fill")
+
+                    HStack(spacing: 12) {
+                        if let onSaveAndNew {
+                            Button { attempt(onSaveAndNew) } label: {
+                                // The full label where it fits; a shorter
+                                // one on narrow screens rather than "Save and add a…".
+                                ViewThatFits(in: .horizontal) {
+                                    Text("Save and Add Another")
+                                    Text("Save and Add")
                                 }
-                                .font(.headline)
-                                .foregroundColor(.white)
+                                .lineLimit(1)
                                 .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(canSave ? Color.green : Color.gray)
-                                .cornerRadius(12)
                             }
-                            .disabled(!canSave)
-                            
-                            Button(action: onSave) {
-                                Text("Save")
-                                    .font(.headline)
-                                    .foregroundColor(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(canSave ? Color.blue : Color.gray)
-                                    .cornerRadius(12)
-                            }
-                            .disabled(!canSave)
+                            .buttonStyle(.bordered)
                         }
-                        .padding()
-                        .background(Color(UIColor.systemBackground).ignoresSafeArea())
-                    } else {
-                        // SINGLE BUTTON LAYOUT (for Edit/Template)
-                        Button(action: onSave) {
+
+                        Button { attempt(onSave) } label: {
                             Text("Save")
-                                .font(.headline)
-                                .foregroundColor(.white)
                                 .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(canSave ? Color.blue : Color.gray)
-                                .cornerRadius(12)
                         }
-                        .disabled(!canSave)
-                        .padding()
-                        .background(Color(UIColor.systemBackground).ignoresSafeArea())
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
                     }
+                    .controlSize(.large)
+                    .fontWeight(.semibold)
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity)
+                .background {
+                    Color(.systemBackground)
+                        .overlay(alignment: .top) { Divider() }
+                        .ignoresSafeArea()
+                }
+            }
+            .onChange(of: canSave) { _, nowValid in
+                if nowValid { showsMissing = false }
             }
             .interactiveDismissDisabled(!allowsInteractiveDismiss)
     }
+
+    /// Runs `action` when the form can save; otherwise says what's missing.
+    private func attempt(_ action: () -> Void) {
+        guard canSave else {
+            showsMissing = true
+            Haptics.notify(.warning)
+            UIAccessibility.post(notification: .announcement,
+                                 argument: disabledReason ?? "Fill in the required fields")
+            return
+        }
+        action()
+    }
 }
 
-// MARK: - 2. Floating Action Button (Bottom-Right Add)
+// MARK: - Missing-field note
 
-struct FloatingAddButtonModifier: ViewModifier {
-    let action: () -> Void
+/// What's missing, shown in a form after Save was tapped too early. Used by
+/// sheets whose Save sits in the navigation bar; Save itself stays tappable.
+struct MissingFieldNote: View {
+    let text: String
 
-    func body(content: Content) -> some View {
-        ZStack(alignment: .bottomTrailing) {
-            content
-            
-            FloatingAddButton(action: action)
-                .padding()
-        }
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.circle")
+            .font(.subheadline)
+            .foregroundStyle(Color.problem)
     }
 }
 
@@ -138,12 +137,6 @@ extension View {
             allowsInteractiveDismiss: allowsInteractiveDismiss
         ))
     }
-    
-    /// Adds a floating "+" button to the bottom right of the view.
-    /// Usage: .floatingAddButton { showAddSheet = true }
-    func floatingAddButton(action: @escaping () -> Void) -> some View {
-        modifier(FloatingAddButtonModifier(action: action))
-    }
 }
 
 // MARK: - Reusable Input Components
@@ -171,7 +164,7 @@ extension View {
                         Image(systemName: "divide")
                     }
                 }
-                .font(.body.weight(.bold))
+                .font(.body.weight(.semibold))
                 
                 Spacer()
                 
@@ -179,7 +172,7 @@ extension View {
                 Button("Done") {
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
-                .fontWeight(.bold)
+                .fontWeight(.semibold)
             }
         }
     }

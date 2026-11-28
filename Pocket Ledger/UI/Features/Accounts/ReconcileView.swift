@@ -209,23 +209,20 @@ struct ReconcileSessionView: View {
         .safeAreaInset(edge: .bottom) {
             VStack {
                 Button(action: handleDone) {
-                    Text("Finish Reconciliation")
-                        .font(.headline)
-                        .foregroundColor(.white)
+                    Text("Finish Reconciling")
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.blue)
-                        .cornerRadius(12)
                 }
-                .shadow(radius: 4, y: 2)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .fontWeight(.semibold)
             }
             .padding()
             .background(.ultraThinMaterial)
         }
         .mathPadToolbar(for: activeMathBinding)
 
-        .alert("Verification Complete", isPresented: $showingSuccessAlert) {
-            Button("OK") { dismiss() }
+        .alert("Balances Checked", isPresented: $showingSuccessAlert) {
+            Button("Close") { dismiss() }
         } message: {
             Text("\(reconciledCount) accounts have been marked as verified.")
         }
@@ -266,7 +263,7 @@ struct ReconcileSessionView: View {
         Section {
             HStack {
                 Image(systemName: "checkmark.seal.fill")
-                    .foregroundColor(.blue)
+                    .foregroundStyle(.tint)
                 Text("\(sessionVerifiedAccountIDs.count) of \(activeAccounts.count) accounts verified")
                     .font(.subheadline)
                     .fontWeight(.medium)
@@ -297,10 +294,10 @@ struct ReconcileSessionView: View {
         if !accounts.isEmpty {
             Section {
                 Button {
-                    withAnimation { isVerifiedSectionExpanded.toggle() }
+                    withMotion { isVerifiedSectionExpanded.toggle() }
                 } label: {
                     HStack {
-                        Circle().fill(Color.green).frame(width: 10, height: 10)
+                        Circle().fill(Color.confirmed).frame(width: 10, height: 10)
                         Text("Recently Verified (\(accounts.count))")
                             .font(.subheadline)
                             .foregroundColor(.primary)
@@ -356,7 +353,7 @@ struct ReconcileSessionView: View {
                 switch target {
                 case .group(let g):
                     Button {
-                        withAnimation {
+                        withMotion {
                             if expandedGroupIDs.contains(g.id) {
                                 expandedGroupIDs.remove(g.id)
                             } else {
@@ -370,7 +367,7 @@ struct ReconcileSessionView: View {
                             .frame(width: 20)
                     }
                     .buttonStyle(.plain)
-                    Image(systemName: "folder.fill").foregroundColor(.purple)
+                    Image(systemName: "folder.fill").foregroundStyle(.secondary)
                     Circle().fill(stalenessColor(staleness(of: g))).frame(width: 8, height: 8)
                 case .account(let a):
                     Circle().fill(stalenessColor(staleness(of: a))).frame(width: 8, height: 8)
@@ -380,13 +377,13 @@ struct ReconcileSessionView: View {
                     .fontWeight(.medium)
                 Spacer()
                 Text(systemBal.formattedCurrency(symbol: currencySymbol))
-                    .font(.system(.body, design: .monospaced))
+                    .font(.body.monospacedDigit())
             }
 
             // Line 2: input, or the adjusted stamp
             if isAdjusted {
                 HStack {
-                    Image(systemName: "checkmark.seal.fill").foregroundColor(.green)
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.confirmed)
                     Text("Adjusted and verified")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -408,36 +405,38 @@ struct ReconcileSessionView: View {
                 // Line 3: verdict
                 if let actual = input {
                     let diff = actual - systemBal
-                    if abs(diff) < 0.01 {
+                    if case .account(let a) = target, a.accountType == .debt, actual < 0 {
+                        // A Debt account never goes below zero, so there is
+                        // nothing to plug toward.
+                        Label("A debt can't be less than zero. Enter 0 if it's paid off.",
+                              systemImage: "info.circle")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if abs(diff) < 0.01 {
                         HStack {
-                            Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.confirmed)
                             Text("Matches")
                                 .font(.subheadline)
-                                .foregroundColor(.green)
+                                .foregroundStyle(Color.confirmed)
                             Spacer()
                         }
                     } else {
                         VStack(spacing: 8) {
                             HStack {
-                                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+                                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.caution)
                                 Text("Off by \(diff > 0 ? "+" : "−")\(abs(diff).formattedCurrency(symbol: currencySymbol))")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
-                                    .foregroundColor(.orange)
                                 Spacer()
                             }
                             Button {
                                 prepareForAdjustment(target: target, diff: diff)
                             } label: {
                                 Text("Plug the Gap")
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(Color.orange.opacity(0.15))
-                                    .foregroundColor(.orange)
-                                    .cornerRadius(8)
                             }
+                            .buttonStyle(.bordered)
                             .buttonStyle(.plain)
                         }
                     }
@@ -574,13 +573,13 @@ struct AdjustmentDetailSheet: View {
                         Text("Amount")
                         Spacer()
                         Text(abs(difference).formattedCurrency(symbol: currencySymbol))
-                            .fontWeight(.bold)
+                            .fontWeight(.semibold)
                     }
                 }
 
                 Section(header: Text("Category")) {
                     Picker("Category", selection: $selectedCategoryID) {
-                        Text("Auto-select").tag(nil as UUID?)
+                        Text("Auto-Select").tag(nil as UUID?)
                         // Your own categories only; the app's Transfer category
                         // would make the plug look like a transfer.
                         ForEach(transactionStore.categories.filter {

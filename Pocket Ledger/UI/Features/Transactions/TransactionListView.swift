@@ -57,34 +57,17 @@ struct TransactionListView: View {
     private var detailColumn: some View {
         if let id = detailTransactionID,
            let transaction = transactionStore.transactions.first(where: { $0.id == id }) {
+            // Edit, Duplicate and Delete live on the details screen itself.
             TransactionDetailView(transaction: transaction)
-                .toolbar {
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button { transactionToDuplicate = transaction } label: {
-                            Label("Duplicate", systemImage: "plus.square.on.square")
-                        }
-                        Button(role: .destructive) { transactionToDelete = transaction } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                        Button("Edit") { transactionToEdit = transaction }
-                    }
-                }
+                .id(transaction.id)
         } else {
             ContentUnavailableView("No Transaction Selected", systemImage: "list.bullet.rectangle",
-                                   description: Text("Choose a transaction from the list."))
+                                   description: Text("Choose a transaction from the list to see its details."))
         }
     }
 
     private var mainContent: some View {
-            ZStack(alignment: .bottomTrailing) {
-                // Main List
-                transactionList
-                
-                // Floating Add Button (only when not in edit mode and not searching)
-                if !isEditMode && !isSearchActive {
-                    floatingAddButton
-                }
-            }
+            transactionList
             .navigationTitle("Transactions")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -106,7 +89,7 @@ struct TransactionListView: View {
                                   systemImage: showArchivedTransactions ? "eye.slash" : "eye")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Label("List Options", systemImage: "ellipsis.circle")
                     }
                 }
                 
@@ -114,7 +97,7 @@ struct TransactionListView: View {
                     HStack(spacing: 16) {
                         // Search toggle button
                         Button {
-                            withAnimation {
+                            withMotion {
                                 isSearchActive.toggle()
                                 if isSearchActive {
                                     isSearchFocused = true
@@ -124,7 +107,8 @@ struct TransactionListView: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: isSearchActive ? "xmark" : "magnifyingglass")
+                            Label(isSearchActive ? "Close search" : "Search",
+                                  systemImage: isSearchActive ? "xmark" : "magnifyingglass")
                         }
                         
                         editButton
@@ -136,6 +120,8 @@ struct TransactionListView: View {
                     multiSelectActionBar
                 } else if isSearchActive {
                     searchBar
+                } else if !isEditMode {
+                    addTransactionBar
                 }
             }
             // Sheets
@@ -164,14 +150,26 @@ struct TransactionListView: View {
             .task(id: showArchivedTransactions) {
                 await updateSearchResults()
             }
+            // A newly recorded transaction is highlighted once the add form
+            // has closed, then fades. With Reduce Motion it simply goes.
+            .task(id: JustAddedKey(ids: transactionStore.justAddedIDs,
+                                   isFormOpen: globalAddTransactionTrigger || transactionToDuplicate != nil)) {
+                guard !transactionStore.justAddedIDs.isEmpty,
+                      !globalAddTransactionTrigger, transactionToDuplicate == nil else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { return }
+                withMotion(Motion.exit) { transactionStore.justAddedIDs.removeAll() }
+            }
             .task(id: isSearchActive) {
                 // When closing search, ensure list resets immediately
                 if !isSearchActive && searchText.isEmpty {
                     await updateSearchResults()
                 }
             }
-            .confirmingDeletion(of: $transactionToDelete) { _ in
-                "Delete Transaction?"
+            .confirmingDeletion(of: $transactionToDelete) { transaction in
+                transaction.remark.isEmpty
+                    ? "Delete This \(transaction.amount.formattedCurrency(symbol: currencySymbol)) Transaction?"
+                    : "Delete “\(transaction.remark)”?"
             } message: { transaction in
                 transaction.linkedTransactionID == nil
                     ? "This can't be undone."
@@ -193,13 +191,12 @@ struct TransactionListView: View {
                             text: $searchText, focus: $isSearchFocused)
                 
                 Button("Cancel") {
-                    withAnimation {
+                    withMotion {
                         searchText = ""
                         isSearchActive = false
                         isSearchFocused = false
                     }
                 }
-                .foregroundColor(.blue)
             }
             .padding(.horizontal)
             .padding(.vertical, 10)
@@ -233,9 +230,6 @@ struct TransactionListView: View {
                     loadArchivedSection
                 }
             }
-            
-            // Spacer for FAB/action bar/search bar
-            Color.clear.frame(height: 100).listRowBackground(Color.clear)
         }
         .environment(\.editMode, .constant(isEditMode ? .active : .inactive))
         .confirmingDeletion(of: $pendingBulkDelete) { ids in
@@ -249,54 +243,43 @@ struct TransactionListView: View {
     
     @ViewBuilder
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "list.bullet.rectangle")
-                .font(.system(size: 48))
-                .foregroundColor(.secondary)
-            Text("No transactions yet")
-                .font(.headline)
-            Text("Tap + to add your first transaction")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+        ContentUnavailableView {
+            Label("No Transactions Yet", systemImage: "list.bullet.rectangle")
+        } description: {
+            Text("Record what comes in and goes out, and your balances and Insights stay true to your bank.")
+        } actions: {
+            Button("Add Transaction") { globalAddTransactionTrigger = true }
+                .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
     
     @ViewBuilder
     private var noSearchResultsState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 48))
-                .foregroundColor(.secondary)
-            Text("No results for \"\(searchText)\"")
-                .font(.headline)
-            Text("Try searching for remarks, categories, accounts, or amounts")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+        ContentUnavailableView {
+            Label("No Matches for “\(searchText)”", systemImage: "magnifyingglass")
+        } description: {
+            Text(showArchivedTransactions
+                 ? "Search looks at remarks, #tags, categories, accounts and amounts."
+                 : "Search looks at remarks, #tags, categories, accounts and amounts. Older transactions are archived and not searched.")
+        } actions: {
+            Button("Clear Search") { searchText = "" }
+            if !showArchivedTransactions && hasArchivedTransactions {
+                Button("Search Archived Too") { showArchivedTransactions = true }
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
     
     @ViewBuilder
     private var archivedOnlyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "archivebox")
-                .font(.system(size: 48))
-                .foregroundColor(.secondary)
-            Text("All transactions are archived")
-                .font(.headline)
-            Text("Tap the menu to show archived transactions")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+        ContentUnavailableView {
+            Label("Nothing in the Last 3 Months", systemImage: "archivebox")
+        } description: {
+            Text("Older transactions are archived to keep this list quick.")
+        } actions: {
+            Button("Show Archived") { showArchivedTransactions = true }
+            Button("Add Transaction") { globalAddTransactionTrigger = true }
+                .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
     
     // MARK: - Temporal Section
@@ -352,21 +335,11 @@ struct TransactionListView: View {
                 // Net flow indicator
                 let netFlow = group.netFlow
                 if netFlow != 0 {
-                    Text(netFlow >= 0 ? "+\(netFlow.formattedCurrency(symbol: currencySymbol))" : netFlow.formattedCurrency(symbol: currencySymbol))
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .monospacedDigit()
-                        .foregroundColor(netFlow >= 0 ? .green : .red)
+                    Text("\(netFlow >= 0 ? "+" : "−")\(abs(netFlow).formattedCurrency(symbol: currencySymbol))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Net \(netFlow.formattedCurrency(symbol: currencySymbol))")
                 }
-                
-                // Transaction count
-                Text("\(group.transactions.count)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color(.secondarySystemBackground))
-                    .clipShape(Capsule())
             }
         }
     }
@@ -381,11 +354,10 @@ struct TransactionListView: View {
                 } label: {
                     Label("Duplicate", systemImage: "plus.square.on.square")
                 }
-                .tint(.orange)
             }
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) {
-                    transactionStore.deleteTransaction(transaction)
+                    transactionToDelete = transaction
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -408,25 +380,35 @@ struct TransactionListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(showsDetailColumn && detailTransactionID == transaction.id
-                           ? Color.accentColor.opacity(0.15) : nil)
+        .listRowBackground(rowHighlight(for: transaction))
         .swipeActions(edge: .leading) {
             Button {
                 transactionToDuplicate = transaction
             } label: {
                 Label("Duplicate", systemImage: "plus.square.on.square")
             }
-            .tint(.orange)
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
-                transactionStore.deleteTransaction(transaction)
+                transactionToDelete = transaction
             } label: {
                 Label("Delete", systemImage: "trash")
             }
         }
     }
     
+    /// The selected row on a wide screen, or a row that was just recorded,
+    /// gets a light accent wash; everything else uses the list's own colour.
+    private func rowHighlight(for transaction: Transaction) -> Color? {
+        if showsDetailColumn && detailTransactionID == transaction.id {
+            return Color.accentColor.opacity(0.15)
+        }
+        if transactionStore.justAddedIDs.contains(transaction.id) {
+            return Color.accentColor.opacity(0.12)
+        }
+        return nil
+    }
+
     // MARK: - Load Archived Section
     
     @ViewBuilder
@@ -443,7 +425,7 @@ struct TransactionListView: View {
                         Text("Show Archived Transactions")
                             .font(.subheadline)
                     }
-                    .foregroundColor(.blue)
+                    .foregroundStyle(.tint)
                     Spacer()
                 }
                 .padding(.vertical, 8)
@@ -456,7 +438,7 @@ struct TransactionListView: View {
     
     private var editButton: some View {
         Button(isEditMode ? "Done" : "Edit") {
-            withAnimation {
+            withMotion {
                 isEditMode.toggle()
                 if !isEditMode {
                     selection.removeAll()
@@ -483,14 +465,10 @@ struct TransactionListView: View {
                 Button(role: .destructive) {
                     pendingBulkDelete = selection
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: "trash")
-                            .font(.title3)
-                        Text("Delete")
-                            .font(.caption2)
-                    }
+                    Label("Delete \(selection.count)", systemImage: "trash")
                 }
-                .foregroundColor(.red)
+                .buttonStyle(.bordered)
+                .tint(.problem)
             }
             .padding(.horizontal)
             .padding(.vertical, 12)
@@ -498,14 +476,18 @@ struct TransactionListView: View {
         }
     }
     
-    // MARK: - Floating Add Button
-    
-    private var floatingAddButton: some View {
-        FloatingAddButton(accessibilityLabel: "Add Transaction") {
-            globalAddTransactionTrigger = true
+    // MARK: - Add Bar
+
+    /// "Add transaction" in a bar at the bottom: within reach of a thumb,
+    /// and the list ends above it instead of scrolling underneath.
+    private var addTransactionBar: some View {
+        BottomActionBar {
+            Button { globalAddTransactionTrigger = true } label: {
+                Label("Add Transaction", systemImage: "plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
         }
-        .padding()
-        .padding(.bottom, 10)
     }
     
     // MARK: - Async Search & Grouping Logic
@@ -526,7 +508,7 @@ struct TransactionListView: View {
         // A newer search (or data change) has started; don't overwrite its result.
         guard !Task.isCancelled else { return }
         
-        withAnimation {
+        withMotion {
             self.displayedGroups = newGroups
         }
     }
@@ -561,7 +543,7 @@ struct TransactionListView: View {
         let allGroupIDs = Set(displayedGroups.map { $0.id })
         let allCollapsed = collapsedGroups.count == allGroupIDs.count
         
-        withAnimation {
+        withMotion {
             if allCollapsed {
                 collapsedGroups.removeAll()
             } else {
@@ -585,4 +567,11 @@ extension TransactionListView {
     typealias TimePeriod = TransactionGrouper.Period
     typealias TimeGroup = TransactionGrouper.Group
     typealias TimeGroupID = TransactionGrouper.GroupID
+}
+
+/// Restarts the highlight timer when new transactions arrive or the add
+/// form opens or closes.
+private struct JustAddedKey: Equatable {
+    let ids: Set<UUID>
+    let isFormOpen: Bool
 }

@@ -26,7 +26,7 @@ struct AccountDetailView: View {
                 Section {
                     HStack {
                         Image(systemName: "archivebox.fill")
-                            .foregroundColor(.orange)
+                            .foregroundStyle(.secondary)
                         VStack(alignment: .leading) {
                             Text("Archived")
                                 .font(.headline)
@@ -87,13 +87,13 @@ struct AccountDetailView: View {
                     
                     if liveAccount.isArchived {
                         Button {
-                            withAnimation { accountStore.unarchiveAccount(liveAccount) }
+                            withMotion { accountStore.unarchiveAccount(liveAccount) }
                         } label: {
                             Label("Unarchive", systemImage: "arrow.uturn.backward")
                         }
                     } else {
                         Button {
-                            withAnimation { accountStore.archiveAccount(liveAccount) }
+                            withMotion { accountStore.archiveAccount(liveAccount) }
                         } label: {
                             Label("Archive", systemImage: "archivebox")
                         }
@@ -107,21 +107,21 @@ struct AccountDetailView: View {
                         Label("Delete", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Label("Account Actions", systemImage: "ellipsis.circle")
                 }
             }
         }
         .sheet(isPresented: $showingEditSheet) {
             EditAccountView(account: liveAccount)
         }
-        .alert("Delete Account", isPresented: $showingDeleteConfirmation) {
+        .alert("Delete “\(liveAccount.name)”?", isPresented: $showingDeleteConfirmation) {
             Button("Cancel", role: .cancel) { }
-            Button("Delete", role: .destructive) {
+            Button("Delete Account", role: .destructive) {
                 accountStore.deleteAccount(liveAccount)
                 dismiss() // Pop back to list
             }
         } message: {
-            Text("Are you sure? This will permanently remove the account. Associated Transactions will appear as 'Unknown'.")
+            Text("Its transactions stay in your history but will show the account as Unknown. This can't be undone.")
         }
     }
     
@@ -143,10 +143,10 @@ struct AccountDetailView: View {
     
     var balanceLabel: String {
         switch liveAccount.accountType {
-        case .debit:  return "Current Balance"
-        case .goal:   return "Current Savings"
+        case .debit:  return "Balance"
+        case .goal:   return "Saved So Far"
         case .limit:  return "Limit Used"
-        case .debt:   return "Amount Owed"
+        case .debt:   return "Still Owed"
         }
     }
     
@@ -205,6 +205,7 @@ struct StatRow: View {
             Text(title)
             Spacer()
             Text(value.formattedCurrency(symbol: symbol))
+                .font(.rowAmount)
                 .foregroundColor(color)
         }
     }

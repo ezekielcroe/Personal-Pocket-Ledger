@@ -104,6 +104,64 @@ nonisolated enum ReconciliationFreshness: Int, Comparable, Sendable {
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
+/// A state worth calling out on an account, shown with a symbol and words.
+enum AccountMilestone: Equatable {
+    /// A Goal reached its target.
+    case goalReached
+    /// A Debt is down to zero.
+    case paidOff
+    /// A Limit went past its limit by this much.
+    case overLimit(by: Decimal)
+    /// A Debit account went below zero.
+    case overdrawn
+
+    /// Good news (reached, paid off) as opposed to a problem.
+    var isGood: Bool {
+        switch self {
+        case .goalReached, .paidOff: return true
+        case .overLimit, .overdrawn: return false
+        }
+    }
+}
+
+extension Account {
+    /// How far along the account is toward what it's for, from 0 to 1.
+    /// Goals fill toward their target, Limits toward their limit, and Debts
+    /// as they're paid down from their starting balance. Nil for Debit
+    /// accounts, and for anything without a figure to measure against.
+    func progress(balance: Decimal) -> Double? {
+        func clamped(_ value: Decimal) -> Double {
+            min(max(NSDecimalNumber(decimal: value).doubleValue, 0), 1)
+        }
+        switch accountType {
+        case .goal, .limit:
+            guard let target = targetAmount, target > 0 else { return nil }
+            return clamped(balance / target)
+        case .debt:
+            guard initialAmount > 0 else { return balance <= 0 ? 1 : nil }
+            return clamped(1 - balance / initialAmount)
+        case .debit:
+            return nil
+        }
+    }
+
+    /// The milestone this balance has reached, if any.
+    func milestone(balance: Decimal) -> AccountMilestone? {
+        switch accountType {
+        case .debit:
+            return balance < 0 ? .overdrawn : nil
+        case .goal:
+            guard let target = targetAmount, target > 0, balance >= target else { return nil }
+            return .goalReached
+        case .limit:
+            guard let target = targetAmount, balance > target else { return nil }
+            return .overLimit(by: balance - target)
+        case .debt:
+            return balance <= 0 ? .paidOff : nil
+        }
+    }
+}
+
 extension Account {
     /// What's left to save (Goal) or pay off (Debt) from `balance`. Nil for
     /// Debit and Limit accounts, which have nothing to reach.

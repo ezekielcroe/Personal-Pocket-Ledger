@@ -13,14 +13,26 @@ extension View {
     func insightCard() -> some View {
         self
             .padding()
-            .background(Color(UIColor.systemBackground))
-            .cornerRadius(16)
-            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08))
+            }
             .padding(.horizontal)
     }
 }
 
 // MARK: - Allocation Bar
+
+/// The colours of the four flows, shared by the bar and its legend. The
+/// values and why they were picked live in Theme.swift.
+enum FlowColor {
+    static let spent = Color.flowSpent
+    static let saved = Color.flowSaved
+    static let debtPaid = Color.flowDebtPaid
+    static let leftOver = Color.flowLeftOver
+}
 
 /// Where the period's money went, as one bar: spent, saved, debt paid, and
 /// what's left. Scaled to income, or to total outgoings if those exceed it.
@@ -29,10 +41,10 @@ struct AllocationBar: View {
 
     private var segments: [(Decimal, Color)] {
         [
-            (flows.spent, .red),
-            (max(flows.savedNet, 0), .blue),
-            (flows.debtPaid, .orange),
-            (max(flows.leftOver, 0), .green),
+            (flows.spent, FlowColor.spent),
+            (max(flows.savedNet, 0), FlowColor.saved),
+            (flows.debtPaid, FlowColor.debtPaid),
+            (max(flows.leftOver, 0), FlowColor.leftOver),
         ].filter { $0.0 > 0 }
     }
 
@@ -61,6 +73,8 @@ struct BreakdownBarRow: View {
     let scale: Decimal
     let showsPercentage: Bool
     let currencySymbol: String
+    /// The bar colour: the Spent or Income colour, matching the trend.
+    var barTint: Color = .accentColor
 
     var body: some View {
         VStack(spacing: 6) {
@@ -88,13 +102,13 @@ struct BreakdownBarRow: View {
                         let pct = NSDecimalNumber(decimal: item.amount).doubleValue
                                 / NSDecimalNumber(decimal: scale).doubleValue * 100
                         Text("\(Int(pct.rounded()))%")
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundColor(.secondary)
                     }
                 }
 
                 Image(systemName: "chevron.right")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundColor(.secondary.opacity(0.6))
             }
 
@@ -105,14 +119,13 @@ struct BreakdownBarRow: View {
                         .frame(height: 6)
 
                     Capsule()
-                        .fill(tint)
+                        .fill(barTint)
                         .frame(width: barWidth(totalWidth: geometry.size.width), height: 6)
                 }
             }
             .frame(height: 6)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -142,8 +155,7 @@ struct BreakdownBarRow: View {
         switch item.kind {
         case .category:               return .primary
         case .account:                return item.accountType?.color ?? .primary
-        case .group:                  return .purple
-        case .bucket:                 return .teal
+        case .group, .bucket:         return .accentColor
         case .ungrouped, .unmatched:  return .secondary
         }
     }

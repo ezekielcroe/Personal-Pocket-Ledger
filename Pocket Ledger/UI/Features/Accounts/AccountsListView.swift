@@ -86,12 +86,16 @@ struct AccountsListView: View {
     }
     
     private var accountsList: some View {
-        ZStack(alignment: .bottomTrailing) {
             List(selection: $selection) {
                 if store.accounts.isEmpty && store.accountGroups.isEmpty {
-                    Text("No accounts yet. Tap + to add one.")
-                        .foregroundColor(.secondary)
-                        .padding()
+                    ContentUnavailableView {
+                        Label("No Accounts Yet", systemImage: "building.columns")
+                    } description: {
+                        Text("Add the accounts you actually have, such as a bank account, a credit card or a savings goal, so every transaction has a home.")
+                    } actions: {
+                        Button("Add Account") { globalAddAccountTrigger = true }
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
 
                 // SECTION 1: DEBIT
@@ -99,7 +103,7 @@ struct AccountsListView: View {
                     DisclosureGroup(
                         isExpanded: $isDebitExpanded,
                         content: { ForEach(debitAccounts) { accountRowLink(for: $0) } },
-                        label: { headerLabel(title: "Debit accounts", count: debitAccounts.count) }
+                        label: { headerLabel(title: "Debit Accounts", count: debitAccounts.count) }
                     )
                 }
 
@@ -108,7 +112,7 @@ struct AccountsListView: View {
                     DisclosureGroup(
                         isExpanded: $isGoalsExpanded,
                         content: { ForEach(goalAccounts) { accountRowLink(for: $0) } },
-                        label: { headerLabel(title: "Goal accounts", count: goalAccounts.count) }
+                        label: { headerLabel(title: "Goal Accounts", count: goalAccounts.count) }
                     )
                 }
                 
@@ -117,7 +121,7 @@ struct AccountsListView: View {
                     DisclosureGroup(
                         isExpanded: $isLimitsExpanded,
                         content: { ForEach(limitAccounts) { accountRowLink(for: $0) } },
-                        label: { headerLabel(title: "Limit accounts", count: limitAccounts.count) }
+                        label: { headerLabel(title: "Limit Accounts", count: limitAccounts.count) }
                     )
                 }
                 
@@ -126,7 +130,7 @@ struct AccountsListView: View {
                     DisclosureGroup(
                         isExpanded: $isDebtsExpanded,
                         content: { ForEach(debtAccounts) { accountRowLink(for: $0) } },
-                        label: { headerLabel(title: "Debt accounts", count: debtAccounts.count) }
+                        label: { headerLabel(title: "Debt Accounts", count: debtAccounts.count) }
                     )
                 }
                 
@@ -139,19 +143,19 @@ struct AccountsListView: View {
                                 NavigationLink(value: AccountsRoute.group(group.id)) {
                                     HStack {
                                         Image(systemName: "folder")
-                                            .foregroundColor(.blue)
+                                            .foregroundStyle(.secondary)
+                                            .accessibilityHidden(true)
                                         Text(group.name)
                                             .fontWeight(.medium)
                                         Spacer()
                                         // Read from cache — O(1) dictionary lookup
                                         Text((store.groupBalances[group.id] ?? 0).formattedCurrency(symbol: currencySymbol))
-                                            .font(.system(.body, design: .monospaced))
-                                            .foregroundColor(.secondary)
+                                            .font(.rowAmount)
                                     }
                                 }
                                 .swipeActions(edge: .leading) {
                                     Button { groupToEdit = group } label: { Label("Edit", systemImage: "pencil") }
-                                        .tint(.blue)
+                                        .tint(.accentColor)
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) { groupToDelete = group } label: { Label("Delete", systemImage: "trash") }
@@ -177,7 +181,7 @@ struct AccountsListView: View {
                                             
                                             HStack(spacing: 4) {
                                                 Image(systemName: "archivebox.fill")
-                                                    .font(.caption2)
+                                                    .font(.caption)
                                                 Text("Archived")
                                                     .font(.caption)
                                             }
@@ -186,9 +190,8 @@ struct AccountsListView: View {
                                         Spacer()
                                         // Read from cache — O(1) dictionary lookup
                                         Text((store.balances[account.id] ?? 0).formattedCurrency(symbol: currencySymbol))
-                                            .font(.system(.body, design: .monospaced))
+                                            .font(.rowAmount)
                                             .foregroundColor(.secondary)
-                                            .opacity(0.6)
                                     }
                                 }
                                 .swipeActions(edge: .trailing) {
@@ -200,39 +203,35 @@ struct AccountsListView: View {
                     )
                 }
 
-                // Footer spacer
-                Color.clear.frame(height: 80).listRowBackground(Color.clear)
             }
-            
-            // FABs: Reconcile beside the add menu
-            HStack(spacing: 14) {
-                Button { showingReconcileSheet = true } label: {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 48, height: 48)
-                        .background(Circle().fill(Color.green))
-                        .shadow(radius: 4)
-                }
-                
-                Menu {
-                    Button { globalAddAccountTrigger = true } label: { Label("New Account", systemImage: "plus") }
-                    Button { globalAddGroupTrigger = true } label: { Label("New Account Group", systemImage: "folder.badge.plus") }
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 56))
-                        .foregroundColor(.blue)
-                        .shadow(radius: 4)
+            // Reconcile and Add sit in a bar at the bottom, within reach of
+            // a thumb; the list ends above it instead of under it.
+            .safeAreaInset(edge: .bottom) {
+                BottomActionBar {
+                    Button { showingReconcileSheet = true } label: {
+                        Label("Reconcile", systemImage: "checkmark.seal")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(store.accounts.isEmpty)
+
+                    Menu {
+                        Button { globalAddAccountTrigger = true } label: { Label("New Account", systemImage: "plus") }
+                        Button { globalAddGroupTrigger = true } label: { Label("New Account Group", systemImage: "folder.badge.plus") }
+                    } label: {
+                        Label("Add", systemImage: "plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
             }
-            .padding()
-        }
         .navigationTitle("Accounts")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: toggleAllSections) {
                     let anyExpanded = isDebitExpanded || isGoalsExpanded || isLimitsExpanded || isDebtsExpanded || isGroupsExpanded
-                    Image(systemName: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                    Label(anyExpanded ? "Collapse All" : "Expand All",
+                          systemImage: anyExpanded ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                 }
             }
         }
@@ -274,7 +273,7 @@ struct AccountsListView: View {
     }
     
     private func toggleAllSections() {
-        withAnimation {
+        withMotion {
             let anyExpanded = isDebitExpanded || isGoalsExpanded || isLimitsExpanded || isDebtsExpanded || isGroupsExpanded
             let newState = !anyExpanded
             isDebitExpanded = newState
@@ -290,10 +289,9 @@ struct AccountsListView: View {
             Text(title).font(.headline).foregroundColor(.primary)
             Spacer()
             Text("\(count)")
-                .font(.caption).foregroundColor(.secondary)
-                .padding(.horizontal, 8)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(Capsule())
+                .font(.subheadline.monospacedDigit())
+                .foregroundColor(.secondary)
+                .accessibilityLabel("\(count) account\(count == 1 ? "" : "s")")
         }
     }
     
@@ -304,17 +302,17 @@ struct AccountsListView: View {
         }
         .swipeActions(edge: .leading) {
             Button { accountToEdit = account } label: { Label("Edit", systemImage: "pencil") }
-            .tint(.blue)
+            .tint(.accentColor)
         }
         .swipeActions(edge: .trailing) {
             Button {
-                withAnimation {
+                withMotion {
                     store.archiveAccount(account)
                 }
             } label: {
                 Label("Archive", systemImage: "archivebox")
             }
-            .tint(.orange)
+            .tint(.gray)
         }
     }
 }
@@ -327,116 +325,115 @@ enum AccountsRoute: Hashable {
 
 // MARK: - Account Row
 
+/// One account in the list: its type tile, name and balance, then a line
+/// with its type, progress or milestone, and how recently it was checked,
+/// and a progress bar for Goals, Limits and Debts.
 struct AccountRow: View {
-    // AccountRow now only needs AccountStore — balances come from the cache,
-    // so there is no need to observe TransactionStore directly.
+    // Balances come from the cache, so there is no need to observe
+    // TransactionStore directly.
     @EnvironmentObject var store: AccountStore
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
     let account: Account
 
     var body: some View {
-        HStack(spacing: 8) {
-            // 1. LEFT SIDE: Name & Type
-            VStack(alignment: .leading, spacing: 3) {
-                // Row A: Name + Badge + Reconciliation Dot
-                HStack(spacing: 6) {
+        HStack(alignment: .center, spacing: 12) {
+            AccountTypeIcon(type: account.accountType, size: 32)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(account.name)
                         .font(.body)
                         .fontWeight(.medium)
                         .foregroundColor(.primary)
-                    
-                    if let badge = account.statusBadge(balance: currentBalance) {
-                        AccountStatusBadgeView(badge: badge)
-                            .scaleEffect(0.75)
-                    }
-                    
-                    // Reconciliation Status Dot
-                    if let dotColor = reconciliationColor {
-                        Circle()
-                            .fill(dotColor)
-                            .frame(width: 8, height: 8)
-                            .padding(.leading, 2)
-                    }
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(currentBalance.formattedCurrency(symbol: currencySymbol))
+                        .font(.rowAmount)
+                        .foregroundColor(account.balanceColor(currentBalance))
+                        .lineLimit(1)
+                        .layoutPriority(1)
                 }
-                
-                // Row B: Icon + Label
-                HStack(spacing: 4) {
-                    Image(systemName: account.accountType.icon)
-                        .foregroundColor(account.accountType.color)
-                    
-                    Text(accountTypeLabel)
-                        .foregroundColor(.secondary)
+
+                detailLine
+                    .font(.caption)
+                    .lineLimit(1)
+
+                if let progress = account.progress(balance: currentBalance) {
+                    ProgressView(value: progress)
+                        .tint(barColor)
+                        .accessibilityHidden(true)
                 }
-                .font(.caption)
             }
-            
-            Spacer()
-            
-            // 2. RIGHT SIDE: Balance
-            balanceView
-                .font(.system(.body, design: .monospaced))
-                .multilineTextAlignment(.trailing)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
-    
-    // MARK: - Reconciliation Logic
-    /// No dot until the account has been reconciled once.
-    private var reconciliationColor: Color? {
-        account.lastReconciledDate == nil ? nil : account.reconciliationFreshness().color
-    }
-    
-    // MARK: - Balance View
-    
+
+    // MARK: - Detail Line
+
+    /// The milestone when there is one; otherwise the type with its
+    /// progress. Either way followed by how recently it was checked.
     @ViewBuilder
-    private var balanceView: some View {
+    private var detailLine: some View {
+        HStack(spacing: 4) {
+            if let milestone {
+                Image(systemName: milestone.symbol)
+                    .accessibilityHidden(true)
+                Text(milestone.label(currencySymbol: currencySymbol))
+            } else {
+                Text(progressText)
+            }
+            if let freshness = reconciliationFreshness {
+                // Shape and words, not colour alone, say how recently the
+                // balance was checked.
+                Image(systemName: freshness.symbol)
+                    .foregroundStyle(freshness.color)
+                    .padding(.leading, 6)
+                    .accessibilityHidden(true)
+                Text(freshness.shortLabel)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .foregroundStyle(milestone?.color ?? .secondary)
+    }
+
+    /// "Debit", "Goal · 30% of $2,000.00", "Limit · 8% of $2,000.00 used",
+    /// "Debt · 33% paid off".
+    private var progressText: String {
+        let type = account.accountType.rawValue
+        guard let progress = account.progress(balance: currentBalance) else { return type }
+        let percent = Int((progress * 100).rounded(.down))
         switch account.accountType {
-        case .debit:
-            Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                .foregroundColor(account.balanceColor(currentBalance))
-                
         case .goal:
-            if let target = account.targetAmount {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                        .foregroundColor(account.balanceColor(currentBalance))
-                    
-                    Text("of \(target.formattedCurrency(symbol: currencySymbol))")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-            } else {
-                 Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-            }
-            
+            return "\(type) · \(percent)% of \(account.targetAmount?.formattedCurrency(symbol: currencySymbol) ?? "")"
         case .limit:
-            if let target = account.targetAmount {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                        .foregroundColor(account.balanceColor(currentBalance))
-                    
-                    Text("/ \(target.formattedCurrency(symbol: currencySymbol))")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-            } else {
-                Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-            }
-            
+            return "\(type) · \(percent)% of \(account.targetAmount?.formattedCurrency(symbol: currencySymbol) ?? "") used"
         case .debt:
-            Text(currentBalance.formattedCurrency(symbol: currencySymbol))
-                .foregroundColor(account.balanceColor(currentBalance))
+            return "\(type) · \(percent)% paid off"
+        case .debit:
+            return type
         }
     }
-    
+
     // MARK: - Computed Properties
-    
+
     /// O(1) dictionary lookup from the pre-computed balance cache.
     private var currentBalance: Decimal {
         store.balances[account.id] ?? 0
     }
-    
-    private var accountTypeLabel: String {
-        account.accountType.rawValue.capitalized
+
+    private var milestone: AccountMilestone? {
+        account.milestone(balance: currentBalance)
+    }
+
+    /// The type's colour, or red once a Limit is over.
+    private var barColor: Color {
+        if case .overLimit = milestone { return .problem }
+        return account.accountType.color
+    }
+
+    /// Nothing until the account has been reconciled once.
+    private var reconciliationFreshness: ReconciliationFreshness? {
+        account.lastReconciledDate == nil ? nil : account.reconciliationFreshness()
     }
 }

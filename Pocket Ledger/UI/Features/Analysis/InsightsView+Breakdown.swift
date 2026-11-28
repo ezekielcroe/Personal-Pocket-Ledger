@@ -32,17 +32,24 @@ extension InsightsView {
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 150)
             } else {
-                RemarkTrendChart(points: result.trend, currencySymbol: currencySymbol, typical: result.trendTypical)
+                RemarkTrendChart(points: result.trend, currencySymbol: currencySymbol, typical: result.trendTypical,
+                                 tint: flowTint)
                     .frame(height: 150)
             }
 
             if let typical = result.trendTypical, result.trend.contains(where: { $0.amount != 0 }) {
                 Text("Dashed line: your typical \(viewModel.periodNoun), \(typical.formattedCurrency(symbol: currencySymbol)) (average of the earlier \(viewModel.periodNoun)s shown). The lighter bar is still in progress.")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundColor(.secondary)
             }
         }
-        .padding(.horizontal)
+        .insightCard()
+    }
+
+    /// Spending is drawn in the Spent colour and income in the Income
+    /// colour, so the trend and breakdown match the bar above them.
+    var flowTint: Color {
+        viewModel.showsSpending ? .flowSpent : .flowIncome
     }
 
     // MARK: - Breakdown
@@ -69,13 +76,13 @@ extension InsightsView {
                 .labelsHidden()
                 Spacer()
             }
-            .padding(.horizontal)
 
             if result.breakdown.isEmpty {
                 contentUnavailableView
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(result.breakdown) { item in
+                        if item.id != result.breakdown.first?.id { Divider() }
                         NavigationLink {
                             drillDown(for: item)
                         } label: {
@@ -83,7 +90,8 @@ extension InsightsView {
                                 item: item,
                                 scale: result.breakdownScale,
                                 showsPercentage: result.breakdownShowsPercentages,
-                                currencySymbol: currencySymbol
+                                currencySymbol: currencySymbol,
+                                barTint: flowTint
                             )
                         }
                         .buttonStyle(.plain)
@@ -91,6 +99,7 @@ extension InsightsView {
                 }
             }
         }
+        .insightCard()
     }
 
     /// Every row opens to exactly the transactions that make up its amount.
@@ -127,28 +136,38 @@ extension InsightsView {
         }
     }
 
+    @ViewBuilder
     var contentUnavailableView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "tray")
-                .font(.largeTitle)
-                .foregroundColor(.secondary)
-            if viewModel.breakdownMode == .bucket && transactionStore.remarkBuckets.isEmpty {
-                Text("No buckets yet")
-                    .foregroundColor(.secondary)
-                Text("Search a remark term below and save it as a bucket, or create one directly.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                NavigationLink(destination: ManageBucketsView()) {
-                    Text("Manage Buckets")
-                        .font(.subheadline)
+        if viewModel.breakdownMode == .bucket && transactionStore.remarkBuckets.isEmpty {
+            ContentUnavailableView {
+                Label("No Buckets Yet", systemImage: "text.magnifyingglass")
+            } description: {
+                Text("A bucket gathers remarks under one name, like Coffee for every café you visit.")
+            } actions: {
+                NavigationLink("Create a Bucket", destination: ManageBucketsView())
+                    .buttonStyle(.bordered)
+            }
+        } else if isFilterActive {
+            ContentUnavailableView {
+                Label("Nothing Matches These Filters", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("No \(viewModel.showsSpending ? "spending" : "income") in this \(viewModel.periodNoun) passes the current filters.")
+            } actions: {
+                Button("Clear All Filters") { viewModel.resetFilters() }
+                    .buttonStyle(.bordered)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("No \(viewModel.showsSpending ? "spending" : "income") this \(viewModel.periodNoun)",
+                      systemImage: "tray")
+            } description: {
+                Text("Transactions you record show up here, broken down by \(viewModel.breakdownMode.rawValue.lowercased()).")
+            } actions: {
+                if viewModel.supportsNavigation {
+                    Button("Show Previous \(viewModel.periodNoun.capitalized)") { viewModel.goBack() }
+                        .buttonStyle(.bordered)
                 }
-            } else {
-                Text("No data found for this period")
-                    .foregroundColor(.secondary)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
 }

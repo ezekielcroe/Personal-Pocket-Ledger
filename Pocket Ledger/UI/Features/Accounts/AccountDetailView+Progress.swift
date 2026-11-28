@@ -17,14 +17,13 @@ extension AccountDetailView {
         Section {
             VStack(spacing: 12) {
                 // Account Type Badge
-                HStack {
-                    Image(systemName: liveAccount.accountType.icon)
-                        .foregroundColor(liveAccount.accountType.color)
+                HStack(spacing: 8) {
+                    AccountTypeIcon(type: liveAccount.accountType, size: 24)
                     Text(liveAccount.accountType.displayName)
                         .font(.subheadline)
-                        .foregroundColor(liveAccount.accountType.color)
-                    Spacer()
+                        .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 
                 // Current Balance
                 VStack(alignment: .leading, spacing: 4) {
@@ -33,7 +32,7 @@ extension AccountDetailView {
                         .foregroundColor(.secondary)
                     
                     Text(accountStore.balance(for: liveAccount, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.heroAmount)
                         .foregroundColor(liveAccount.balanceColor(accountStore.balance(for: liveAccount, transactions: transactionStore.transactions)))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,11 +87,11 @@ extension AccountDetailView {
             }
         } else if liveAccount.accountType == .debt {
             // Debt account with target = 0 or nil
-            Section(header: Text("Debt Tracking")) {
+            Section(header: Text("Paying It Off")) {
                 VStack(spacing: 12) {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Current Debt")
+                            Text("Still Owed")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                             Text(accountStore.balance(for: liveAccount, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
@@ -102,7 +101,7 @@ extension AccountDetailView {
                         Spacer()
                         
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text("Payoff Goal")
+                            Text("Goal")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                             Text(Decimal.zero.formattedCurrency(symbol: currencySymbol))
@@ -110,29 +109,24 @@ extension AccountDetailView {
                         }
                     }
                     
+                    // Paid down from the starting balance.
+                    if let progress = liveAccount.progress(balance: accountStore.balance(for: liveAccount, transactions: transactionStore.transactions)) {
+                        ProgressView(value: progress)
+                            .tint(liveAccount.accountType.color)
+                            .accessibilityLabel("Paid off")
+                            .accessibilityValue("\(Int((progress * 100).rounded(.down))) percent")
+                    }
+
                     if accountStore.balance(for: liveAccount, transactions: transactionStore.transactions) > 0 {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.orange)
-                            Text("Set a target date to calculate payment plan")
-                                .font(.caption)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(8)
-                        .background(Color.orange.opacity(0.1))
-                        .cornerRadius(8)
+                        Text("Add a target date in Edit to see what to pay each month.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                            Text("Debt paid off! 🎉")
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(8)
-                        .background(Color.green.opacity(0.1))
-                        .cornerRadius(8)
+                        Label("Paid Off", systemImage: "checkmark.seal.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.confirmed)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(.vertical, 8)
@@ -147,7 +141,7 @@ extension AccountDetailView {
         if let targetDate = liveAccount.targetDate,
            let frequency = liveAccount.paymentFrequency {
             
-            Section(header: Text(liveAccount.accountType == .goal ? "Savings Plan" : "Payment Plan")) {
+            Section(header: Text(liveAccount.accountType == .goal ? "Savings plan" : "Payment plan")) {
                 VStack(spacing: 12) {
                     // Target Date
                     HStack {
@@ -161,7 +155,7 @@ extension AccountDetailView {
                     
                     // Frequency
                     HStack {
-                        Text("Payment Frequency")
+                        Text("How Often")
                         Spacer()
                         Text(frequency.rawValue)
                             .foregroundColor(.secondary)
@@ -173,7 +167,7 @@ extension AccountDetailView {
                     if let installment = calculateInstallment() {
                         VStack(spacing: 8) {
                             HStack {
-                                Text("Payments Remaining")
+                                Text("Payments Left")
                                 Spacer()
                                 Text("\(installment.periods)")
                                     .fontWeight(.semibold)
@@ -183,8 +177,7 @@ extension AccountDetailView {
                                 Text("Required per \(frequency.rawValue.lowercased())")
                                 Spacer()
                                 Text(installment.amountPerPeriod.formattedCurrency(symbol: currencySymbol))
-                                    .font(.headline)
-                                    .foregroundColor(liveAccount.accountType == .goal ? .blue : .orange)
+                                    .font(.headline.monospacedDigit())
                             }
                         }
                         .padding(.top, 4)
@@ -197,117 +190,70 @@ extension AccountDetailView {
 
     // MARK: - Helper Views
         
-        @ViewBuilder
         private func progressBar(current: Decimal, target: Decimal) -> some View {
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.2))
-                        .frame(height: 12)
-                    
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(progressBarColor(current: current, target: target))
-                        .frame(width: progressBarWidth(current: current, target: target, totalWidth: geometry.size.width),
-                               height: 12)
-                }
-            }
-            .frame(height: 12)
+            ProgressView(value: progressFraction(current: current, target: target))
+                .tint(progressBarColor(current: current, target: target))
+                .accessibilityLabel(progressSectionTitle)
+                .accessibilityValue("\(calculatePercent(current: current, target: target)) percent")
         }
-        
+
         @ViewBuilder
         private func statusBadge(current: Decimal, target: Decimal) -> some View {
             switch liveAccount.accountType {
             case .limit:
                 let remaining = target - current
-                HStack {
-                    Image(systemName: remaining >= 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundColor(remaining >= 0 ? .green : .red)
-                    if remaining >= 0 {
-                        Text("\(remaining.formattedCurrency(symbol: currencySymbol)) remaining (\(calculatePercent(current: current, target: target))% used)")
-                    } else {
-                        let overage = remaining * -1
-                        Text("Over limit by \(overage.formattedCurrency(symbol: currencySymbol))")
-                    }
+                if remaining >= 0 {
+                    Text("\(remaining.formattedCurrency(symbol: currencySymbol)) left to spend, \(calculatePercent(current: current, target: target))% used")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Label("Over the limit by \((remaining * -1).formattedCurrency(symbol: currencySymbol))",
+                          systemImage: "exclamationmark.circle.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.problem)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .frame(maxWidth: .infinity)
-                .padding(8)
-                .background(remaining >= 0 ? Color.green.opacity(0.1) : Color.red.opacity(0.1))
-                .cornerRadius(8)
-                
+
             case .goal:
                 if current >= target {
-                    HStack {
-                        Image(systemName: "star.fill")
-                            .foregroundColor(.yellow)
-                        Text("Goal reached! 🎉")
-                    }
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .frame(maxWidth: .infinity)
-                    .padding(8)
-                    .background(Color.green.opacity(0.1))
-                    .cornerRadius(8)
+                    Label("Goal Reached", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.confirmed)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    let remaining = target - current
-                    HStack {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .foregroundColor(.blue)
-                        Text("\(remaining.formattedCurrency(symbol: currencySymbol)) to go (\(calculatePercent(current: current, target: target))% saved)")
-                    }
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .frame(maxWidth: .infinity)
-                    .padding(8)
-                    .background(Color.blue.opacity(0.1))
-                    .cornerRadius(8)
+                    Text("\((target - current).formattedCurrency(symbol: currencySymbol)) to go, \(calculatePercent(current: current, target: target))% saved")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                
+
             default:
                 EmptyView()
             }
         }
-        
+
         // Helper to calculate integer percentage from Decimals
         private func calculatePercent(current: Decimal, target: Decimal) -> Int {
             guard target != 0 else { return 0 }
             let fraction = (current / target) as NSDecimalNumber
             return Int(fraction.doubleValue * 100)
         }
-    
 
     // MARK: - Progress Bar Helpers
 
-    func progressBarWidth(current: Decimal, target: Decimal, totalWidth: CGFloat) -> CGFloat {
-            guard target != 0 else { return 0 }
-            let fraction = (current / target) as NSDecimalNumber
-            let percentage = min(max(fraction.doubleValue, 0), 1.0)
-            return totalWidth * CGFloat(percentage)
-        }
-        
-        private func progressBarColor(current: Decimal, target: Decimal) -> Color {
-            guard target != 0 else { return .blue }
-            let fraction = (current / target) as NSDecimalNumber
-            let percentage = fraction.doubleValue
-            
-            switch liveAccount.accountType {
-            case .limit:
-                if percentage > 1.0 { return .red }
-                else if percentage > 0.9 { return .orange }
-                else { return .green }
-                
-            case .goal:
-                return percentage >= 1.0 ? .green : .blue
-                
-            case .debt:
-                return .orange
-                
-            default:
-                return .blue
-            }
-        }
-    
+    func progressFraction(current: Decimal, target: Decimal) -> Double {
+        guard target != 0 else { return 0 }
+        let fraction = ((current / target) as NSDecimalNumber).doubleValue
+        return min(max(fraction, 0), 1)
+    }
+
+    /// The type's colour while on track; red only once a Limit is over.
+    private func progressBarColor(current: Decimal, target: Decimal) -> Color {
+        if liveAccount.accountType == .limit, current > target { return .problem }
+        return liveAccount.accountType.color
+    }
+
     // MARK: - Installment Calculation
     
     func calculateInstallment() -> InstallmentPlan? {

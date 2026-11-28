@@ -49,10 +49,10 @@ struct InsightDrillDownView: View {
             Section {
                 VStack(spacing: 6) {
                     if !emoji.isEmpty {
-                        Text(emoji).font(.system(size: 44))
+                        Text(emoji).font(.largeTitle)
                     }
                     Text(total.formattedCurrency(symbol: currencySymbol))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(.heroAmount)
                         .monospacedDigit()
                     Text("\(transactions.count) transaction\(transactions.count == 1 ? "" : "s") · \(subtitle)")
                         .font(.subheadline)
@@ -177,7 +177,7 @@ struct InsightDrillDownView: View {
             if let addedTo = addedTerms[candidate.term] {
                 Label("Added to \(addedTo)", systemImage: "checkmark")
                     .font(.caption)
-                    .foregroundColor(.green)
+                    .foregroundStyle(Color.confirmed)
             } else {
                 Menu {
                     ForEach(sortedBuckets) { bucket in

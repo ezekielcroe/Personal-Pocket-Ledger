@@ -8,65 +8,25 @@
 
 import SwiftUI
 
-// MARK: - Account Status Badge
+// MARK: - Milestone or Type
 
-enum AccountStatusBadge {
-    case goalMet
-    case limitExceeded
-    case archived
-    
-    var icon: String {
-        switch self {
-        case .goalMet:        return "checkmark.circle.fill"
-        case .limitExceeded: return "exclamationmark.triangle.fill"
-        case .archived:       return "archivebox.fill"
-        }
-    }
-    
-    var color: Color {
-        switch self {
-        case .goalMet:        return .green
-        case .limitExceeded: return .red
-        case .archived:       return .secondary
-        }
-    }
-}
+/// A caption naming the account's milestone ("Paid Off", "Over Limit by
+/// $150.00") with its symbol, or its type when there's nothing to call out.
+struct MilestoneOrTypeLabel: View {
+    @AppStorage("currencySymbol") private var currencySymbol: String = "$"
+    let account: Account
+    let balance: Decimal
 
-// MARK: - Account Status Helper
-
-extension Account {
-    /// Determines if account should show a status badge
-    func statusBadge(balance: Decimal) -> AccountStatusBadge? {
-        if isArchived {
-            return .archived
-        }
-        
-        switch accountType {
-        case .goal:
-            if let target = targetAmount, balance >= target {
-                return .goalMet
-            }
-        case .limit:
-            if let target = targetAmount, balance > target {
-                return .limitExceeded
-            }
-        default:
-            break
-        }
-        
-        return nil
-    }
-}
-
-// MARK: - Compact Account Badge View
-
-struct AccountStatusBadgeView: View {
-    let badge: AccountStatusBadge
-    
     var body: some View {
-        Image(systemName: badge.icon)
-            .font(.caption2)
-            .foregroundColor(badge.color)
+        if let milestone = account.milestone(balance: balance) {
+            Label(milestone.label(currencySymbol: currencySymbol), systemImage: milestone.symbol)
+                .font(.caption)
+                .foregroundStyle(milestone.color)
+        } else {
+            Text(account.accountType.rawValue)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -82,11 +42,22 @@ struct AccountTypeIcon: View {
     }
     
     var body: some View {
-        Image(systemName: type.icon)
-            .font(.system(size: size * 0.6))
-            .foregroundColor(type.color)
-            .frame(width: size, height: size)
-            .background(type.color.opacity(0.15))
-            .clipShape(Circle())
+        if size >= 24 {
+            // A row's leading icon: the type's symbol in white on a tile of
+            // the type's colour, like the icons in Settings.
+            Image(systemName: type.icon)
+                .font(.system(size: size * 0.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(type.color, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+                .accessibilityLabel(type.displayName)
+        } else {
+            // Inline next to text: the symbol alone, in the type's colour.
+            Image(systemName: type.icon)
+                .font(.caption)
+                .foregroundStyle(type.color)
+                .frame(width: size, height: size)
+                .accessibilityLabel(type.displayName)
+        }
     }
 }

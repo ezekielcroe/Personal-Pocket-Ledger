@@ -29,14 +29,14 @@ struct AccountGroupDetailView: View {
                         Spacer()
                     }
                     Text(accountStore.groupBalance(liveGroup, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.heroAmount)
                         .foregroundColor(totalBalanceColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     
                     let depth = accountStore.depth(of: liveGroup)
                     if depth > 0 {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.down.forward").font(.caption2)
+                            Image(systemName: "arrow.down.forward").font(.caption)
                             Text("Nesting depth: \(depth)").font(.caption)
                         }
                         .foregroundColor(.secondary).frame(maxWidth: .infinity, alignment: .leading)
@@ -59,8 +59,8 @@ struct AccountGroupDetailView: View {
             // SECTION 3: Statistics
             Section(header: Text("Statistics")) {
                 let totals = calculateGroupMonthlyTotals()
-                StatRow(title: "Inflow (This Month)", value: totals.inflow, symbol: currencySymbol, color: .green)
-                StatRow(title: "Outflow (This Month)", value: totals.outflow, symbol: currencySymbol, color: .red)
+                StatRow(title: "Money In This Month", value: totals.inflow, symbol: currencySymbol, color: .moneyIn)
+                StatRow(title: "Money Out This Month", value: totals.outflow, symbol: currencySymbol, color: .moneyOut)
             }
             
             // SECTION 4: Recent Transactions
@@ -134,7 +134,7 @@ struct AccountGroupDetailView: View {
     }
     
     private var totalBalanceColor: Color {
-        accountStore.groupBalance(liveGroup, transactions: transactionStore.transactions) < 0 ? .red : .primary
+        accountStore.groupBalance(liveGroup, transactions: transactionStore.transactions) < 0 ? .problem : .primary
     }
     
     private var balanceCalculationExplanation: String {
@@ -198,18 +198,11 @@ struct MemberRowView: View {
                 
                 // Account info
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(account.name)
-                            .font(.body)
-                        
-                        if let badge = account.statusBadge(balance: accountStore.balance(for: account, transactions: transactionStore.transactions)) {
-                            AccountStatusBadgeView(badge: badge)
-                        }
-                    }
-                    
-                    Text(account.accountType.rawValue)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text(account.name)
+                        .font(.body)
+
+                    MilestoneOrTypeLabel(account: account,
+                                         balance: accountStore.balance(for: account, transactions: transactionStore.transactions))
                 }
                 
                 Spacer()
@@ -254,7 +247,7 @@ struct MemberRowView: View {
                     // Group icon
                     Image(systemName: "folder.fill")
                         .font(.title3)
-                        .foregroundColor(.purple)
+                        .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
                     
                     // Group info
@@ -262,7 +255,7 @@ struct MemberRowView: View {
                         Text(childGroup.name)
                             .font(.body)
                             .fontWeight(.medium)
-                            .foregroundColor(.purple)
+                            .foregroundStyle(.secondary)
                         
                         Text("\(childGroup.memberIDs.count) members")
                             .font(.caption)
@@ -275,7 +268,7 @@ struct MemberRowView: View {
                     Text(accountStore.groupBalance(childGroup, transactions: transactionStore.transactions).formattedCurrency(symbol: currencySymbol))
                         .font(.body)
                         .fontWeight(.medium)
-                        .foregroundColor(.purple)
+                        .foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
@@ -321,18 +314,7 @@ struct MemberRowView: View {
     private func accountBalanceColor(for account: Account) -> Color {
         let balance = accountStore.balance(for: account, transactions: transactionStore.transactions)
         
-        if account.isCredit {
-            if balance > account.initialAmount * 0.9 {
-                return .red
-            } else if balance > account.initialAmount * 0.7 {
-                return .orange
-            }
-        } else {
-            if balance < 0 {
-                return .red
-            }
-        }
-        return .primary
+        return account.balanceColor(balance)
     }
     
     private func contributionText(for account: Account) -> String {

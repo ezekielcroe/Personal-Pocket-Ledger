@@ -55,6 +55,7 @@ struct SettingsView: View {
                         Label("Currency", systemImage: "banknote")
                         Spacer()
                         TextField("$", text: $currencySymbol)
+                            .accessibilityLabel("Currency symbol")
                             .multilineTextAlignment(.trailing)
                             .frame(width: 50)
                             .textFieldStyle(.roundedBorder)
@@ -172,8 +173,9 @@ struct SettingsView: View {
             }
             
             // ALERT: Import Errors
-            .alert("Couldn't Open Backup", isPresented: $showingImportAlert) {
-                Button("OK", role: .cancel) { }
+            .alert("Couldn't Open the Backup", isPresented: $showingImportAlert) {
+                Button("Copy Error Details") { UIPasteboard.general.string = importError }
+                Button("Close", role: .cancel) { }
             } message: {
                 Text(importError ?? "Unknown error")
             }

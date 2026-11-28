@@ -20,8 +20,8 @@ extension AddTransactionView {
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(.regularMaterial, in: Capsule())
-                .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
                 .padding(.top, 6)
                 .padding(.horizontal)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -48,21 +48,30 @@ extension AddTransactionView {
     func showSavedBanner(_ summary: String) {
         let text = sessionSavedCount > 1 ? "\(summary) (\(sessionSavedCount) saved)" : summary
         let banner = SavedBanner(text: text)
-        withAnimation(.spring(duration: 0.3)) { savedBanner = banner }
+        withMotion(.easeOut(duration: Motion.large)) { savedBanner = banner }
         UIAccessibility.post(notification: .announcement, argument: text)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2.5))
             if savedBanner?.id == banner.id {
-                withAnimation(.easeOut(duration: 0.3)) { savedBanner = nil }
+                withMotion(Motion.exit) { savedBanner = nil }
             }
         }
     }
 
     // MARK: - Logic
 
+    /// A starting name for a new template, so the name field is never
+    /// blank: the remark, else the category, else the type.
+    var suggestedTemplateName: String {
+        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedRemark.isEmpty { return trimmedRemark }
+        if type != .transfer, let category = categoryName(for: categoryID) { return category }
+        return type.rawValue.capitalized
+    }
+
     func saveTemplate() {
-        let name = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+        let typed = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = typed.isEmpty ? suggestedTemplateName : typed
 
         transactionStore.addTemplate(
             name: name,
@@ -132,6 +141,9 @@ extension AddTransactionView {
                 return type == .inflow ? "Choose an income category" : "Choose a spending category"
             }
         }
+        // Applies to edits too, so an old overpayment has to be corrected
+        // before it can be saved again.
+        if let reason = debtOverpaymentReason(for: amount) { return reason }
         return nil
     }
 

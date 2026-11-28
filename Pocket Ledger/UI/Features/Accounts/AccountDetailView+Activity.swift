@@ -14,69 +14,67 @@ extension AccountDetailView {
     
     @ViewBuilder
     var statisticsSection: some View {
-        Section(header: Text("Statistics"), footer: fiscalRangeFooter) {
+        Section(header: Text("This Month and Average"), footer: fiscalRangeFooter) {
             let monthlyTotals = calculateCurrentMonthTotals()
             let stats = FinancialCalculator.stats(for: liveAccount, in: transactionStore.transactions)
             
             // This Period Stats
             switch liveAccount.accountType {
             case .debit, .goal:
-                StatRow(title: "Income (This Month)",
+                StatRow(title: "Money In This Month",
                        value: monthlyTotals.inflow,
                        symbol: currencySymbol,
-                       color: .green)
-                StatRow(title: "Expenses (This Month)",
+                       color: .moneyIn)
+                StatRow(title: "Money Out This Month",
                        value: monthlyTotals.outflow,
                        symbol: currencySymbol,
-                       color: .red)
+                       color: .moneyOut)
                 
             case .limit:
-                StatRow(title: "Spent (This Month)",
+                StatRow(title: "Spent This Month",
                        value: monthlyTotals.outflow,
                        symbol: currencySymbol,
-                       color: .red)
+                       color: .moneyOut)
                 if let target = liveAccount.targetAmount {
                     StatRow(title: "Limit",
                            value: target,
                            symbol: currencySymbol,
-                           color: .purple)
+                           color: .primary)
                 }
                 
             case .debt:
-                StatRow(title: "Payments Made (This Month)",
+                StatRow(title: "Paid This Month",
                        value: monthlyTotals.inflow,
                        symbol: currencySymbol,
-                       color: .green)
-                StatRow(title: "New Charges (This Month)",
+                       color: .moneyIn)
+                StatRow(title: "New Charges This Month",
                        value: monthlyTotals.outflow,
                        symbol: currencySymbol,
-                       color: .red)
+                       color: .moneyOut)
             }
-            
-            Divider()
-            
-            // Average Stats
+
+            // Average Stats (a Divider here rendered as an empty list row)
             switch liveAccount.accountType {
             case .debit, .goal:
-                StatRow(title: "Avg Income / Month",
+                StatRow(title: "Average Money In per Month",
                        value: stats.monthlyInflow,
-                       symbol: currencySymbol)
-                StatRow(title: "Avg Expenses / Month",
+                       symbol: currencySymbol, color: .moneyIn)
+                StatRow(title: "Average Money Out per Month",
                        value: stats.monthlyOutflow,
-                       symbol: currencySymbol)
+                       symbol: currencySymbol, color: .moneyOut)
                 
             case .limit:
-                StatRow(title: "Avg Spending / Month",
+                StatRow(title: "Average Spent per Month",
                        value: stats.monthlyOutflow,
-                       symbol: currencySymbol)
+                       symbol: currencySymbol, color: .moneyOut)
                 
             case .debt:
-                StatRow(title: "Avg Payment / Month",
+                StatRow(title: "Average Paid per Month",
                        value: stats.monthlyInflow,
-                       symbol: currencySymbol)
-                StatRow(title: "Avg New Charges / Month",
+                       symbol: currencySymbol, color: .moneyIn)
+                StatRow(title: "Average New Charges per Month",
                        value: stats.monthlyOutflow,
-                       symbol: currencySymbol)
+                       symbol: currencySymbol, color: .moneyOut)
             }
         }
     }
@@ -85,7 +83,7 @@ extension AccountDetailView {
     
     @ViewBuilder
     var recentTransactionsSection: some View {
-        Section(header: Text("Recent Transactions (Last 20)")) {
+        Section(header: Text("Latest Transactions")) {
             let recentTransactions = transactionStore.transactions
                 .filter { $0.accountID == liveAccount.id }
                 .sorted { $0.date > $1.date }
@@ -113,7 +111,7 @@ extension AccountDetailView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Image(systemName: "archivebox.fill")
-                            .foregroundColor(.orange)
+                            .foregroundStyle(.secondary)
                         Text("This account is archived")
                             .font(.subheadline)
                             .fontWeight(.semibold)
@@ -131,34 +129,26 @@ extension AccountDetailView {
                     
                     Button {
                         // Action wrapped in animation for instant visual feedback
-                        withAnimation {
+                        withMotion {
                             accountStore.unarchiveAccount(liveAccount)
                         }
                     } label: {
-                        HStack {
-                            Image(systemName: "arrow.uturn.backward.circle.fill")
-                            Text("Unarchive Account")
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.blue)
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
+                        Label("Unarchive Account", systemImage: "arrow.uturn.backward")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .padding(.top, 4)
                 }
                 .padding(.vertical, 8)
             } else {
-                Button(role: .destructive) {
-                    // Action wrapped in animation for instant visual feedback
-                    withAnimation {
+                // Archiving is reversible, so it isn't styled as destructive.
+                Button {
+                    withMotion {
                         accountStore.archiveAccount(liveAccount)
                     }
                 } label: {
-                    HStack {
-                        Image(systemName: "archivebox")
-                        Text("Archive Account")
-                    }
+                    Label("Archive Account", systemImage: "archivebox")
                 }
             }
         }
@@ -166,7 +156,7 @@ extension AccountDetailView {
     
     var archiveFooter: Text? {
         if !liveAccount.isArchived {
-            return Text("Archive this account to hide it from the main list. You can unarchive it anytime, and all transaction history will be preserved.")
+            return Text("Hides this account from the main list. Its history stays, and you can unarchive it at any time.")
         }
         return nil
     }

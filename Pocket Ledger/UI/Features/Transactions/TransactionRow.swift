@@ -43,24 +43,33 @@ struct TransactionRow: View {
                     
                     if transaction.linkedTransactionID != nil {
                         Image(systemName: "link")
-                            .font(.caption2)
+                            .font(.caption)
+                            .accessibilityLabel("Transfer")
                     }
                 }
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .lineLimit(1)
             }
             
             Spacer()
             
-            // Amount with Sign (monospaced for alignment)
-            HStack(spacing: 2) {
-                Text(transaction.type == .inflow ? "+" : "-")
-                    .foregroundColor(amountColor)
-                
-                Text(transaction.amount.formattedCurrency(symbol: currencySymbol))
-                    .foregroundColor(amountColor)
+            // Direction arrow, sign and colour all say in or out, so the
+            // meaning never rests on colour alone.
+            HStack(spacing: 4) {
+                if let arrow = direction.arrow {
+                    Image(systemName: arrow)
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                Text("\(transaction.type == .inflow ? "+" : "−")\(transaction.amount.formattedCurrency(symbol: currencySymbol))")
+                    .font(.rowAmount)
+                    .lineLimit(1)
             }
-            .font(.body.monospacedDigit())
+            .foregroundStyle(direction.color)
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(direction.label), \(transaction.amount.formattedCurrency(symbol: currencySymbol))")
         }
         .padding(.vertical, 4)
     }
@@ -87,11 +96,58 @@ struct TransactionRow: View {
         account?.name
     }
     
-    // Logic to distinguish Transfers visually
-    private var amountColor: Color {
-        // A transfer is identified by its link to a partner leg, not by name.
-        if transaction.linkedTransactionID != nil { return .blue }
-        return transaction.type == .inflow ? .green : .red
+    private var direction: MoneyDirection { MoneyDirection(transaction) }
+}
+
+// MARK: - Money Direction
+
+/// Which way a transaction moves money, and how that's shown everywhere:
+/// green for money in, orange for money out, and grey for a transfer,
+/// which only moves money between your own accounts.
+enum MoneyDirection {
+    case moneyIn, moneyOut, transfer
+
+    /// A transfer is identified by its link to a partner leg, not by name.
+    init(_ transaction: Transaction) {
+        if transaction.linkedTransactionID != nil {
+            self = .transfer
+        } else {
+            self = transaction.type == .inflow ? .moneyIn : .moneyOut
+        }
+    }
+
+    init(_ type: TransactionType) {
+        switch type {
+        case .inflow:   self = .moneyIn
+        case .outflow:  self = .moneyOut
+        case .transfer: self = .transfer
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .moneyIn:  return .moneyIn
+        case .moneyOut: return .moneyOut
+        case .transfer: return .secondary
+        }
+    }
+
+    /// A second cue beside the colour. Transfers already carry their own
+    /// icon in the row, so they don't get one here.
+    var arrow: String? {
+        switch self {
+        case .moneyIn:  return "arrow.down.left"
+        case .moneyOut: return "arrow.up.right"
+        case .transfer: return nil
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .moneyIn:  return "Money in"
+        case .moneyOut: return "Money out"
+        case .transfer: return "Transfer"
+        }
     }
 }
 

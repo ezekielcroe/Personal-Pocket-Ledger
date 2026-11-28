@@ -36,19 +36,26 @@ struct AddAccountView: View {
                 
                 // SECTION 2: Basic Info
                 Section(header: Text("Account Details"), footer: Text(startingBalanceFooter)) {
-                    TextField("Account Name", text: $name)
-                        .focused($focusedField, equals: .name)
-                        .submitLabel(.next)
-                        .onSubmit {
-                            focusedField = .amount
-                        }
-                    
-                    TextField("Starting Balance", text: $initialAmountString)
-                        .keyboardType(.numbersAndPunctuation) // Changed to allow math symbols
-                        .focused($focusedField, equals: .amount)
-                        .onSubmit {
-                            focusedField = .target
-                        }
+                    LabeledContent("Name") {
+                        TextField("e.g. Main Checking", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .name)
+                            .submitLabel(.next)
+                            .onSubmit {
+                                focusedField = .amount
+                            }
+                    }
+
+                    LabeledContent("Starting Balance") {
+                        TextField("0.00", text: $initialAmountString)
+                            .keyboardType(.numbersAndPunctuation) // Allows math symbols
+                            .multilineTextAlignment(.trailing)
+                            .monospacedDigit()
+                            .focused($focusedField, equals: .amount)
+                            .onSubmit {
+                                focusedField = .target
+                            }
+                    }
                 }
                 
                 // SECTION 3: Target Amount
@@ -87,7 +94,7 @@ struct AddAccountView: View {
                                     
                                     HStack {
                                         Image(systemName: "calendar")
-                                            .foregroundColor(.blue)
+                                            .foregroundStyle(.tint)
                                         Text("Payment Preview")
                                             .font(.subheadline)
                                             .fontWeight(.semibold)
@@ -105,7 +112,7 @@ struct AddAccountView: View {
                                         Text("Amount per \(paymentFrequency.rawValue.lowercased()):")
                                         Spacer()
                                         Text(preview.amountPerPeriod.formattedCurrency(symbol: currencySymbol))
-                                            .foregroundColor(isCredit ? .orange : .blue)
+                                            .monospacedDigit()
                                             .fontWeight(.semibold)
                                     }
                                     .font(.caption)
@@ -128,14 +135,14 @@ struct AddAccountView: View {
                             } label: {
                                 HStack {
                                     Image(systemName: "folder")
-                                        .foregroundColor(.blue)
+                                        .foregroundStyle(.tint)
                                     Text(group.name)
                                         .foregroundColor(.primary)
                                     Spacer()
                                     if selectedGroupIDs.contains(group.id) {
                                         Image(systemName: "checkmark")
-                                            .foregroundColor(.blue)
-                                            .fontWeight(.bold)
+                                            .foregroundStyle(.tint)
+                                            .fontWeight(.semibold)
                                     }
                                 }
                             }
@@ -161,7 +168,8 @@ struct AddAccountView: View {
                 },
                 onCancel: {
                     dismiss()
-                }
+                },
+                disabledReason: "Enter an account name"
             )
             .mathPadToolbar(for: activeMathBinding)
             .onAppear {

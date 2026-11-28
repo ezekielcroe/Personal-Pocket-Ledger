@@ -46,21 +46,26 @@ struct SearchField: View {
     }
 }
 
-/// The round blue "+" button that floats over a list.
-struct FloatingAddButton: View {
-    var accessibilityLabel = "Add"
-    let action: () -> Void
+/// A bar pinned to the bottom of a list for its main actions: within reach
+/// of a thumb, and the list ends above it rather than scrolling under a
+/// floating button.
+struct BottomActionBar<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "plus")
-                .font(.title2.weight(.bold))
-                .foregroundColor(.white)
-                .frame(width: 56, height: 56)
-                .background(Color.blue)
-                .clipShape(Circle())
-                .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 4)
-        }
-        .accessibilityLabel(accessibilityLabel)
+        HStack(spacing: 12) { content }
+            .controlSize(.large)
+            .fontWeight(.semibold)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            // The system bar material matches whatever sits behind it (a
+            // grouped list, a sidebar, dark mode); the hairline gives it
+            // the hard edge the UX profile asks of any translucent surface.
+            .background {
+                Rectangle().fill(.bar)
+                    .overlay(alignment: .top) { Divider() }
+                    .ignoresSafeArea(edges: [.horizontal, .bottom])
+            }
     }
 }

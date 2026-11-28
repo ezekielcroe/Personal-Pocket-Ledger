@@ -16,8 +16,12 @@ extension AddTransactionView {
             HStack {
                 Text(label)
                 Spacer()
-                Text(value ?? "Select")
+                Text(value ?? "Choose")
                     .foregroundColor(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
         .foregroundColor(.primary)

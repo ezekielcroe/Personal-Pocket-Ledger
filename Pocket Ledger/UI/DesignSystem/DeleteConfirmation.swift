@@ -33,10 +33,10 @@ extension View {
         ) { value in
             Button("Delete", role: .destructive) {
                 Haptics.notify(.warning)
-                withAnimation { delete(value) }
+                withMotion { delete(value) }
             }
             if let alternative = alternative(value) {
-                Button(alternative.label) { withAnimation { alternative.action() } }
+                Button(alternative.label) { withMotion { alternative.action() } }
             }
             Button("Cancel", role: .cancel) {}
         } message: { value in

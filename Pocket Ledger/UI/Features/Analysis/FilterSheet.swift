@@ -162,7 +162,7 @@ struct FilterSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(Color(.secondarySystemBackground))
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.tint)
                         .cornerRadius(12)
                     }
                 }
@@ -174,7 +174,7 @@ struct FilterSheet: View {
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.blue)
+                        .background(Color.accentColor)
                         .foregroundColor(.white)
                         .cornerRadius(12)
                 }
@@ -196,7 +196,7 @@ struct FilterSheet: View {
             QuickFilterButton(icon: "chart.bar", title: "Exclude Outliers",
                               isActive: draftExcludeOutliers) { draftExcludeOutliers.toggle() }
             QuickFilterButton(icon: "dollarsign.circle",
-                              title: "Large Only (over \(Self.largeThreshold.formattedCurrency(symbol: currencySymbol)))",
+                              title: "Large Only (Over \(Self.largeThreshold.formattedCurrency(symbol: currencySymbol)))",
                               isActive: parsedAmount(minAmountString) == Self.largeThreshold) { toggleLarge() }
         }
     }
@@ -299,7 +299,7 @@ struct FilterSheet: View {
                 label()
                 Spacer()
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(isOn ? .blue : .secondary.opacity(0.3))
+                    .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
             }
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -407,13 +407,13 @@ struct QuickFilterButton: View {
         Button(action: action) {
             HStack {
                 Image(systemName: icon)
-                    .foregroundColor(isActive ? .blue : .secondary)
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
                 Text(title).foregroundColor(.primary)
                 Spacer()
                 if isActive {
                     Image(systemName: "checkmark")
-                        .foregroundColor(.blue)
-                        .fontWeight(.bold)
+                        .foregroundStyle(.tint)
+                        .fontWeight(.semibold)
                 }
             }
         }
@@ -432,6 +432,7 @@ struct SavePresetSheet: View {
     let onSave: (String) -> Void
 
     @State private var presetName = ""
+    @State private var showsMissing = false
     @FocusState private var isNameFieldFocused: Bool
 
     var body: some View {
@@ -439,10 +440,13 @@ struct SavePresetSheet: View {
             Form {
                 Section(header: Text("View Name"),
                         footer: Text("The view also remembers the breakdown and the Spending/Income setting.")) {
-                    TextField("E.g., Monthly Spending, Debit Only", text: $presetName)
+                    TextField("e.g. Monthly spending", text: $presetName)
                         .focused($isNameFieldFocused)
                         .submitLabel(.done)
-                        .onSubmit { if canSave { saveAndDismiss() } }
+                        .onSubmit { attemptSave() }
+                    if showsMissing && !canSave {
+                        MissingFieldNote(text: "Enter a name for this view")
+                    }
                 }
 
                 Section(header: Text("This View Includes")) {
@@ -456,8 +460,7 @@ struct SavePresetSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { saveAndDismiss() }
-                        .disabled(!canSave)
+                    Button("Save") { attemptSave() }
                         .fontWeight(.semibold)
                 }
             }
@@ -468,6 +471,10 @@ struct SavePresetSheet: View {
 
     private var canSave: Bool {
         !presetName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func attemptSave() {
+        if canSave { saveAndDismiss() } else { showsMissing = true; Haptics.notify(.warning) }
     }
 
     private func saveAndDismiss() {

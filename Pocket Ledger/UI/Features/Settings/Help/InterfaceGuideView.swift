@@ -20,14 +20,14 @@ struct InterfaceGuideView: View {
             }
             
             Section(header: Text("Ergonomics")) {
-                GuideDetailRow(icon: "arrow.down.to.line", color: .blue,
-                               title: "Bottom-heavy controls",
-                               description: "The Save and Add buttons live at the bottom of the screen, just above the keyboard. No reaching for the top corners. \"Save &\" saves and starts the next entry with the same account, category and date; a banner confirms each one.")
-                GuideDetailRow(icon: "plus.circle.fill", color: .blue,
-                               title: "Floating + button",
-                               description: "The add button on each tab is always visible in the bottom-right corner. One tap to start recording, wherever you are in the app.")
+                GuideDetailRow(icon: "arrow.down.to.line", color: .accentColor,
+                               title: "Bottom-Heavy Controls",
+                               description: "The Save and Add buttons live at the bottom of the screen, just above the keyboard. No reaching for the top corners. \"Save and Add Another\" saves and starts the next entry with the same account, category and date; a banner confirms each one.")
+                GuideDetailRow(icon: "plus.circle.fill", color: .accentColor,
+                               title: "Add Bar",
+                               description: "Accounts and Transactions keep their main actions in a bar at the bottom of the list, within reach of your thumb. The list stops above it, so nothing hides underneath.")
                 GuideDetailRow(icon: "eye.slash", color: .secondary,
-                               title: "Collapse sections",
+                               title: "Collapse Sections",
                                description: "Any section header can be tapped to collapse that group. Use this to reduce visual noise when you only care about certain account types.")
             }
             
@@ -40,7 +40,7 @@ struct InterfaceGuideView: View {
                         .foregroundColor(.secondary)
                     HStack(spacing: 4) {
                         Text("Type:")
-                            .font(.subheadline).bold()
+                            .font(.subheadline).fontWeight(.semibold)
                         Text("45.00 / 2")
                             .font(.subheadline).monospaced()
                             .padding(.horizontal, 8).padding(.vertical, 3)
@@ -72,15 +72,15 @@ struct InterfaceGuideView: View {
             }
             
             Section(header: Text("Swipe Gestures")) {
-                SwipeGuideRow(direction: "Right →", color: .blue, action: "Edit", icon: "pencil")
-                SwipeGuideRow(direction: "Right →", color: .orange, action: "Duplicate", icon: "plus.square.on.square")
-                SwipeGuideRow(direction: "← Left", color: .orange, action: "Archive", icon: "archivebox.fill")
-                SwipeGuideRow(direction: "← Left", color: .red, action: "Delete", icon: "trash.fill")
+                SwipeGuideRow(direction: "Right →", color: .accentColor, action: "Edit", icon: "pencil")
+                SwipeGuideRow(direction: "Right →", color: .gray, action: "Duplicate", icon: "plus.square.on.square")
+                SwipeGuideRow(direction: "← Left", color: .gray, action: "Archive", icon: "archivebox.fill")
+                SwipeGuideRow(direction: "← Left", color: .problem, action: "Delete", icon: "trash.fill")
             }
             
             Section(header: Text("Multi-Select")) {
-                GuideDetailRow(icon: "checkmark.circle", color: .blue,
-                               title: "Batch operations on transactions",
+                GuideDetailRow(icon: "checkmark.circle", color: .accentColor,
+                               title: "Batch Operations on Transactions",
                                description: "Tap the select button (top right on the Transactions tab) to enter multi-select mode. Select multiple transactions to delete them at once.")
             }
         }

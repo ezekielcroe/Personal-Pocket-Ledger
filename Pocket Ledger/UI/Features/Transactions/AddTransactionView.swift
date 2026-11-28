@@ -137,10 +137,10 @@ struct AddTransactionView: View {
                     VStack(spacing: 4) {
                         TextField("0.00", text: $amountString)
                             .keyboardType(.decimalPad)
-                            .font(.system(size: 44, weight: .bold))
+                            .font(.heroAmount)
                             .multilineTextAlignment(.center)
+                            .foregroundStyle(MoneyDirection(type).color)
                             .focused($focusedField, equals: .amount)
-                            .foregroundColor(amountColor)
                             .onSubmit {
                                 // Hardware keyboards; the on-screen pad uses "Next".
                                 handleAmountSubmit()
@@ -150,7 +150,7 @@ struct AddTransactionView: View {
                         if let preview = amountPreview {
                             Text(preview.text)
                                 .font(.subheadline.monospacedDigit())
-                                .foregroundColor(preview.isValid ? .secondary : .orange)
+                                .foregroundColor(.secondary)
                                 .transition(.opacity)
                         }
                     }
@@ -162,7 +162,7 @@ struct AddTransactionView: View {
                     if editingTransaction != nil, linkedTransaction != nil {
                         // If editing a linked transfer, show a locked label
                         HStack {
-                            Text("Transaction Type")
+                            Text("Type")
                             Spacer()
                             HStack {
                                 Image(systemName: "link")
@@ -226,8 +226,8 @@ struct AddTransactionView: View {
                 }
 
                 // SECTION 5: REMARK
-                Section(header: Text("Remark")) {
-                    TextField("Optional — payee or note", text: $remark)
+                Section(header: Text("Remark (Optional)")) {
+                    TextField("e.g. Starbucks #coffee", text: $remark)
                         .focused($focusedField, equals: .remark)
                         .submitLabel(.done)
                         .autocorrectionDisabled()
@@ -277,7 +277,7 @@ struct AddTransactionView: View {
 
                     if editingTransaction == nil {
                         Button {
-                            templateName = ""
+                            templateName = suggestedTemplateName
                             isShowingTemplateSheet = true
                         } label: {
                             Text("Save as Template")
@@ -306,27 +306,26 @@ struct AddTransactionView: View {
                             operatorButton("multiply", insert: "*", label: "Times")
                             operatorButton("divide", insert: "/", label: "Divided by")
                         }
-                        .font(.body.weight(.bold))
+                        .font(.body.weight(.semibold))
                         Spacer()
                         Button("Next") { handleAmountSubmit() }
-                            .fontWeight(.bold)
+                            .fontWeight(.semibold)
                     } else {
                         Spacer()
                         Button("Done") {
                             remark = remark.trimmingCharacters(in: .whitespaces)
                             focusedField = nil
                         }
-                        .fontWeight(.bold)
+                        .fontWeight(.semibold)
                     }
                 }
             }
-            .alert("Save Template", isPresented: $isShowingTemplateSheet) {
-                TextField("Template Name", text: $templateName)
-                Button("Save") { saveTemplate() }
-                    .disabled(templateName.trimmedName.isEmpty)
+            .alert("Save as Template", isPresented: $isShowingTemplateSheet) {
+                TextField("Template name", text: $templateName)
+                Button("Save Template") { saveTemplate() }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("Enter a name for this template.")
+                Text("Name this template. It starts from the remark or category.")
             }
             .sheet(isPresented: $showAccountPicker) {
                 advanceAfterAccountSelection()

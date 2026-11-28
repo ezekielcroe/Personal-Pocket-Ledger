@@ -20,10 +20,16 @@ struct EditCategoryView: View {
         NavigationStack {
             Form {
                 Section(header: Text("Details")) {
-                    TextField("Name", text: $name)
-                        .submitLabel(.next)
-                    TextField("Emoji", text: $emoji)
-                        .submitLabel(.done)
+                    LabeledContent("Name") {
+                        TextField("e.g. Groceries", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .submitLabel(.next)
+                    }
+                    LabeledContent("Emoji (Optional)") {
+                        TextField("e.g. 🛒", text: $emoji)
+                            .multilineTextAlignment(.trailing)
+                            .submitLabel(.done)
+                    }
                 }
                 
                 Section(header: Text("Type"),
@@ -45,7 +51,8 @@ struct EditCategoryView: View {
                 },
                 onCancel: {
                     dismiss()
-                }
+                },
+                disabledReason: "Enter a category name"
             )
         }
     }

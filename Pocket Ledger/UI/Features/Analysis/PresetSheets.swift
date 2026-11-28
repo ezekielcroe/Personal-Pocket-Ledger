@@ -28,11 +28,11 @@ struct PresetPickerSheet: View {
                         dismiss()
                     } label: {
                         HStack {
-                            Image(systemName: "square.grid.2x2").foregroundColor(.blue)
+                            Image(systemName: "square.grid.2x2").foregroundStyle(.tint)
                             Text("All Data")
                             Spacer()
                             if selectedPresetID == nil {
-                                Image(systemName: "checkmark").foregroundColor(.blue).fontWeight(.bold)
+                                Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
                             }
                         }
                     }
@@ -46,11 +46,11 @@ struct PresetPickerSheet: View {
                                 dismiss()
                             } label: {
                                 HStack {
-                                    Image(systemName: "bookmark.fill").foregroundColor(.blue)
+                                    Image(systemName: "bookmark.fill").foregroundStyle(.tint)
                                     Text(preset.name)
                                     Spacer()
                                     if selectedPresetID == preset.id {
-                                        Image(systemName: "checkmark").foregroundColor(.blue).fontWeight(.bold)
+                                        Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
                                     }
                                 }
                             }
@@ -58,7 +58,7 @@ struct PresetPickerSheet: View {
                                 Button { presetToEdit = preset } label: {
                                     Label("Edit", systemImage: "pencil")
                                 }
-                                .tint(.blue)
+                                .tint(.accentColor)
                             }
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
@@ -103,6 +103,7 @@ struct EditPresetSheet: View {
 
     let preset: InsightPreset
     @State private var presetName: String
+    @State private var showsMissing = false
     @FocusState private var isNameFieldFocused: Bool
 
     init(preset: InsightPreset) {
@@ -114,10 +115,13 @@ struct EditPresetSheet: View {
         NavigationStack {
             Form {
                 Section(header: Text("View Name")) {
-                    TextField("View Name", text: $presetName)
+                    TextField("e.g. Monthly spending", text: $presetName)
                         .focused($isNameFieldFocused)
                         .submitLabel(.done)
-                        .onSubmit { if canSave { saveChanges() } }
+                        .onSubmit { attemptSave() }
+                    if showsMissing && isNameEmpty {
+                        MissingFieldNote(text: "Enter a name for this view")
+                    }
                 }
 
                 Section(
@@ -134,8 +138,7 @@ struct EditPresetSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { saveChanges() }
-                        .disabled(!canSave)
+                    Button("Save") { attemptSave() }
                         .fontWeight(.semibold)
                 }
             }
@@ -144,8 +147,21 @@ struct EditPresetSheet: View {
         .presentationDetents([.medium])
     }
 
-    private var canSave: Bool {
-        !presetName.trimmingCharacters(in: .whitespaces).isEmpty && presetName != preset.name
+    private var isNameEmpty: Bool {
+        presetName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// Saves a new name, closes when nothing changed, and says what's
+    /// missing when the name is empty.
+    private func attemptSave() {
+        if isNameEmpty {
+            showsMissing = true
+            Haptics.notify(.warning)
+        } else if presetName == preset.name {
+            dismiss()
+        } else {
+            saveChanges()
+        }
     }
 
     private func saveChanges() {

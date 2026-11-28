@@ -49,7 +49,7 @@ struct AddAccountGroupView: View {
             Form {
                 // MARK: - Name Section
                 Section(header: Text("Group Name")) {
-                    TextField("e.g., Total Cash, Net Worth", text: $name)
+                    TextField("e.g. Total cash", text: $name)
                         .focused($focusedField, equals: .name)
                         .submitLabel(.next)
                         .onSubmit {
@@ -71,10 +71,12 @@ struct AddAccountGroupView: View {
                 title: groupToEdit == nil ? "New Group" : "Edit Group",
                 canSave: canSave,
                 onSave: { saveGroup() },
-                onCancel: { dismiss() }
+                onCancel: { dismiss() },
+                disabledReason: name.trimmingCharacters(in: .whitespaces).isEmpty
+                    ? "Enter a group name" : "Choose at least one account or group"
             )
-            .alert("Cannot Add Group", isPresented: $showingCycleAlert) {
-                Button("OK", role: .cancel) { }
+            .alert("That Group Would Contain Itself", isPresented: $showingCycleAlert) {
+                Button("Choose Another", role: .cancel) { }
             } message: {
                 Text(cycleAlertMessage)
             }
@@ -134,10 +136,10 @@ struct AddAccountGroupView: View {
                         HStack {
                             ZStack {
                                 Circle()
-                                    .fill(Color.purple.opacity(0.1))
+                                    .fill(Color(.secondarySystemFill))
                                     .frame(width: 32, height: 32)
                                 Image(systemName: "folder.fill")
-                                    .foregroundColor(.purple)
+                                    .foregroundStyle(.secondary)
                                     .font(.caption)
                             }
                             
@@ -153,7 +155,7 @@ struct AddAccountGroupView: View {
                             
                             if selectedMemberIDs.contains(group.id) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.tint)
                                     .font(.title3)
                             } else {
                                 Image(systemName: "circle")
@@ -185,7 +187,7 @@ struct AddAccountGroupView: View {
                                 
                                 if isIndirect {
                                     Text("Included via group")
-                                        .font(.caption2)
+                                        .font(.caption)
                                         .foregroundColor(.secondary)
                                         .italic()
                                 } else {
@@ -199,7 +201,7 @@ struct AddAccountGroupView: View {
                             
                             if isDirect {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(.tint)
                                     .font(.title3)
                             } else if isIndirect {
                                 Image(systemName: "checkmark.circle.fill")
@@ -290,7 +292,7 @@ struct AddAccountGroupView: View {
         let tempGroup = AccountGroup(id: currentGroupID, name: name, memberIDs: Array(selectedMemberIDs))
         
         if tempGroup.wouldCreateCycle(byAdding: candidate.id, in: accountStore.accountGroups) {
-            cycleAlertMessage = "Adding '\(candidate.name)' would create a circular reference (it already contains this group)."
+            cycleAlertMessage = "“\(candidate.name)” already contains this group, so this group can't also contain it."
             showingCycleAlert = true
             return
         }

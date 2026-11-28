@@ -47,6 +47,51 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(FinancialCalculator.balance(for: account, in: history), 1)
     }
 
+    func testDebtPaymentsAreCappedAtWhatIsOwed() {
+        let loan = Account(name: "Loan", initialAmount: 1000, isCredit: true, targetAmount: 0)
+        let payment = tx(.inflow, 400, account: loan.id)
+        XCTAssertEqual(FinancialCalculator.maxPayment(into: loan, in: [payment]), 600)
+        // Editing the payment gives its own amount back.
+        XCTAssertEqual(FinancialCalculator.maxPayment(into: loan, in: [payment], excluding: [payment.id]), 1000)
+        // An already-overpaid debt can't take any more.
+        let overpaid = [tx(.inflow, 1200, account: loan.id)]
+        XCTAssertEqual(FinancialCalculator.maxPayment(into: loan, in: overpaid), 0)
+    }
+
+    func testProgressPerAccountType() {
+        let goal = Account(name: "Laptop", initialAmount: 0, targetAmount: 2000)
+        XCTAssertEqual(goal.progress(balance: 600), 0.3)
+        XCTAssertEqual(goal.progress(balance: 2500), 1, "progress stops at full")
+        let card = Account(name: "Card", initialAmount: 0, isCredit: true, targetAmount: 2000)
+        XCTAssertEqual(card.progress(balance: 500), 0.25)
+        // Debts fill as they're paid down from the starting balance.
+        let loan = Account(name: "Loan", initialAmount: 15000, isCredit: true, targetAmount: 0)
+        XCTAssertEqual(loan.progress(balance: 10000)!, 1.0 / 3.0, accuracy: 0.0001)
+        XCTAssertEqual(loan.progress(balance: -50), 1)
+        XCTAssertNil(Account(name: "Cash", initialAmount: 10).progress(balance: 10))
+    }
+
+    func testMilestones() {
+        XCTAssertEqual(Account(name: "Cash").milestone(balance: -1), .overdrawn)
+        XCTAssertNil(Account(name: "Cash").milestone(balance: 0))
+        let goal = Account(name: "Laptop", initialAmount: 0, targetAmount: 2000)
+        XCTAssertEqual(goal.milestone(balance: 2000), .goalReached)
+        XCTAssertNil(goal.milestone(balance: 1999))
+        let card = Account(name: "Card", initialAmount: 0, isCredit: true, targetAmount: 2000)
+        XCTAssertEqual(card.milestone(balance: 2150), .overLimit(by: 150))
+        XCTAssertNil(card.milestone(balance: 2000))
+        let loan = Account(name: "Loan", initialAmount: 15000, isCredit: true, targetAmount: 0)
+        XCTAssertEqual(loan.milestone(balance: 0), .paidOff)
+        XCTAssertNil(loan.milestone(balance: 1))
+    }
+
+    func testOnlyDebtAccountsHaveAPaymentCap() {
+        let card = Account(name: "Card", initialAmount: 0, isCredit: true, targetAmount: 2000)
+        let checking = Account(name: "Checking", initialAmount: 100)
+        XCTAssertNil(FinancialCalculator.maxPayment(into: card, in: []))
+        XCTAssertNil(FinancialCalculator.maxPayment(into: checking, in: []))
+    }
+
     @MainActor
     func testStoreBalanceUsesCacheForStoredAccountAndComputesForEdits() {
         let store = AccountStore()

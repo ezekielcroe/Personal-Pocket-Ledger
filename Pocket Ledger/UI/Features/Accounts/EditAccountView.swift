@@ -57,13 +57,16 @@ struct EditAccountView: View {
                 
                 // SECTION 2: Account Details
                 Section(header: Text("Account Details")) {
-                    TextField("Name", text: $name)
-                        .submitLabel(.next)
-                        .focused($focusedField, equals: .name)
-                        .onSubmit {
-                            focusedField = .amount
-                        }
-                    
+                    LabeledContent("Name") {
+                        TextField("e.g. Main Checking", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .submitLabel(.next)
+                            .focused($focusedField, equals: .name)
+                            .onSubmit {
+                                focusedField = .amount
+                            }
+                    }
+
                     HStack {
                         Text("Starting Balance")
                         Spacer()
@@ -116,7 +119,7 @@ struct EditAccountView: View {
                                     
                                     HStack {
                                         Image(systemName: "calendar")
-                                            .foregroundColor(.blue)
+                                            .foregroundStyle(.tint)
                                         Text("Updated Plan")
                                             .font(.subheadline)
                                             .fontWeight(.semibold)
@@ -134,7 +137,7 @@ struct EditAccountView: View {
                                         Text("Amount per \(paymentFrequency.rawValue.lowercased()):")
                                         Spacer()
                                         Text(preview.amountPerPeriod.formattedCurrency(symbol: currencySymbol))
-                                            .foregroundColor(account.isCredit ? .orange : .blue)
+                                            .monospacedDigit()
                                             .fontWeight(.semibold)
                                     }
                                     .font(.caption)
@@ -184,7 +187,9 @@ struct EditAccountView: View {
                 },
                 onCancel: {
                     dismiss()
-                }
+                },
+                disabledReason: name.trimmingCharacters(in: .whitespaces).isEmpty
+                    ? "Enter an account name" : "Finish the starting balance calculation"
             )
         }
     }
@@ -253,19 +258,14 @@ struct EditAccountView: View {
         
         switch account.accountType {
         case .debit:
-            return balance < 0 ? .red : .primary
-        case .goal:
-            if let target = Decimal(string: targetAmountString), balance >= target {
-                return .green
-            }
-            return .primary
+            return balance < 0 ? .problem : .primary
         case .limit:
             if let target = Decimal(string: targetAmountString), balance > target {
-                return .red
+                return .problem
             }
             return .primary
-        case .debt:
-            return balance > 0 ? .orange : .green
+        case .goal, .debt:
+            return .primary
         }
     }
     

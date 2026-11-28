@@ -132,16 +132,9 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
                     AccountTypeIcon(type: account.accountType, size: 32)
                     
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(account.name)
-                                .foregroundColor(.primary)
-                            if let badge = account.statusBadge(balance: balance) {
-                                AccountStatusBadgeView(badge: badge)
-                            }
-                        }
-                        Text(account.accountType.rawValue.capitalized)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        Text(account.name)
+                            .foregroundColor(.primary)
+                        MilestoneOrTypeLabel(account: account, balance: balance)
                     }
                     
                     Spacer()
@@ -152,8 +145,8 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
                     
                     if item.id == selectedID {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.blue)
-                            .fontWeight(.bold)
+                            .foregroundStyle(.tint)
+                            .fontWeight(.semibold)
                     } else {
                         Image(systemName: "circle")
                             .foregroundColor(.secondary.opacity(0.3))
@@ -187,7 +180,7 @@ struct SelectionView<T: Identifiable>: View where T: Hashable {
                     
                     if item.id == selectedID {
                         Image(systemName: "checkmark")
-                            .foregroundColor(.blue)
+                            .foregroundStyle(.tint)
                             .padding(.leading, 8)
                     }
                 }

@@ -44,11 +44,14 @@ struct EditTemplateView: View {
         NavigationStack {
             Form {
                 Section(header: Text("Template Details")) {
-                    TextField("Name", text: $template.name)
+                    LabeledContent("Name") {
+                        TextField("e.g. Salary", text: $template.name)
+                            .multilineTextAlignment(.trailing)
+                    }
                 }
-                
-                Section(header: Text("Smart Reminder")) {
-                    Toggle("Enable Reminder", isOn: $enableReminder)
+
+                Section(header: Text("Reminder")) {
+                    Toggle("Remind Me", isOn: $enableReminder)
                     
                     if enableReminder {
                         Picker("Frequency", selection: $frequency) {
@@ -93,7 +96,7 @@ struct EditTemplateView: View {
                          canSave: !template.name.trimmedName.isEmpty,
                          onSave: { save() },
                          onCancel: { dismiss() },
-                         disabledReason: "Enter a name")
+                         disabledReason: "Enter a template name")
         }
     }
     

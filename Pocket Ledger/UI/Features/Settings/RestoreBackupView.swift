@@ -14,11 +14,15 @@ struct RestoreBackupView: View {
     @State private var destinations: [UUID: RestoreDestination] = [:]
     @State private var isConfirmingReplace = false
     @State private var isRestoring = false
+    @State private var showsMissing = false
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                if showsMissing && chosen.isEmpty {
+                    MissingFieldNote(text: "Choose at least one book to restore")
+                }
                 Section {
                     ForEach(contents.books) { archived in
                         VStack(alignment: .leading, spacing: 8) {
@@ -50,13 +54,16 @@ struct RestoreBackupView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Restore") {
-                        if replacedBookNames.isEmpty {
+                        if chosen.isEmpty {
+                            showsMissing = true
+                            Haptics.notify(.warning)
+                        } else if replacedBookNames.isEmpty {
                             Task { await restore() }
                         } else {
                             isConfirmingReplace = true
                         }
                     }
-                    .disabled(isRestoring || chosen.isEmpty)
+                    .disabled(isRestoring)
                 }
             }
             .confirmationDialog(replaceTitle, isPresented: $isConfirmingReplace, titleVisibility: .visible) {
@@ -65,8 +72,9 @@ struct RestoreBackupView: View {
             } message: {
                 Text("Everything currently in \(replacedBookNames.formatted(.list(type: .and))) will be overwritten. This can't be undone.")
             }
-            .alert("Couldn't Restore", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-                Button("OK", role: .cancel) {}
+            .alert("Couldn't Restore the Backup", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("Copy Error Details") { UIPasteboard.general.string = errorMessage }
+                Button("Close", role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "")
             }

@@ -91,7 +91,7 @@ struct TemplatesView: View {
                                         templateRow(template)
                                     }
                                 },
-                                label: { headerLabel(title: "Scheduled", count: scheduledTemplates.count, icon: "bell.fill", color: .blue) }
+                                label: { headerLabel(title: "Scheduled", count: scheduledTemplates.count, icon: "bell.fill", color: .primary) }
                             )
                         }
                     }
@@ -131,11 +131,8 @@ struct TemplatesView: View {
                 .foregroundColor(color)
             Spacer()
             Text("\(count)")
-                .font(.caption)
+                .font(.subheadline.monospacedDigit())
                 .foregroundColor(.secondary)
-                .padding(.horizontal, 8)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(Capsule())
         }
         .padding(.vertical, 4)
     }
@@ -166,11 +163,11 @@ struct TemplatesView: View {
                     if let schedule = template.reminderSchedule {
                         HStack(spacing: 4) {
                             Image(systemName: "bell.fill")
-                                .font(.caption2)
+                                .font(.caption)
                             Text(schedule.summary)
-                                .font(.caption2)
+                                .font(.caption)
                         }
-                        .foregroundColor(.blue)
+                        .foregroundStyle(.tint)
                         .padding(.top, 2)
                     }
                 }
@@ -195,7 +192,7 @@ struct TemplatesView: View {
             } label: {
                 Label("Edit", systemImage: "pencil")
             }
-            .tint(.blue)
+            .tint(.accentColor)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {

@@ -40,14 +40,6 @@ extension AddTransactionView {
 
     // MARK: - Helpers
 
-    var amountColor: Color {
-        switch type {
-        case .inflow: return .green
-        case .outflow: return .primary
-        case .transfer: return .blue
-        }
-    }
-
     var navTitle: String {
         if let _ = editingTransaction { return "Edit Transaction" }
         return type == .transfer ? "New Transfer" : "New Transaction"
@@ -84,6 +76,38 @@ extension AddTransactionView {
     var isCategoryValid: Bool {
         guard type != .transfer, let id = categoryID else { return true }
         return filteredCategories.contains { $0.id == id && !$0.isArchived }
+    }
+
+    // MARK: - Debt Payments
+
+    /// The Debt account this entry pays into, if any: the account of an
+    /// inflow, or the To account of a transfer.
+    var debtAccountBeingPaid: Account? {
+        let id: UUID?
+        switch type {
+        case .inflow:   id = accountID
+        case .transfer: id = transferTargetAccountID
+        case .outflow:  id = nil
+        }
+        guard let id, let account = accountStore.accounts.first(where: { $0.id == id }),
+              account.accountType == .debt else { return nil }
+        return account
+    }
+
+    /// Why `amount` can't be paid into the selected Debt account: a Debt
+    /// account never goes below zero. Nil when the payment fits.
+    func debtOverpaymentReason(for amount: Decimal) -> String? {
+        guard let debt = debtAccountBeingPaid else { return nil }
+        var editedIDs: Set<UUID> = []
+        if let editing = editingTransaction {
+            editedIDs.insert(editing.id)
+            if let linked = editing.linkedTransactionID { editedIDs.insert(linked) }
+        }
+        guard let owed = FinancialCalculator.maxPayment(into: debt, in: transactionStore.transactions,
+                                                        excluding: editedIDs),
+              amount > owed else { return nil }
+        if owed == 0 { return "\(debt.name) is already paid off" }
+        return "Only \(owed.formattedCurrency(symbol: currencySymbol)) is left to pay on \(debt.name)"
     }
 
     /// Clears any selection the current type doesn't allow, so the form

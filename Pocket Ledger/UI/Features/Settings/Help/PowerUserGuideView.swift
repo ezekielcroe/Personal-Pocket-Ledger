@@ -13,20 +13,20 @@ struct PowerUserGuideView: View {
     var body: some View {
         List {
             Section(header: Text("Templates")) {
-                GuideDetailRow(icon: "doc.on.doc.fill", color: .blue,
-                               title: "What they are",
+                GuideDetailRow(icon: "doc.on.doc.fill", color: .accentColor,
+                               title: "What They Are",
                                description: "A template is a pre-filled transaction form. Create one for anything you record repeatedly: rent, salary, a weekly grocery run, a subscription.")
-                GuideDetailRow(icon: "bell.fill", color: .blue,
-                               title: "Scheduled reminders",
+                GuideDetailRow(icon: "bell.fill", color: .accentColor,
+                               title: "Scheduled Reminders",
                                description: "Attach a reminder schedule to a template — daily, weekly on a chosen day, or monthly on a chosen date. At that time, a notification arrives. A monthly reminder on the 29th–31st comes on the last day of shorter months.")
-                GuideDetailRow(icon: "arrow.forward.circle.fill", color: .green,
-                               title: "Open from the reminder",
+                GuideDetailRow(icon: "arrow.forward.circle.fill", color: .accentColor,
+                               title: "Open from the Reminder",
                                description: "Tapping the notification opens Pocket Ledger directly into the pre-filled form for that template. Review it, adjust the amount if needed, and tap Save. Done in seconds.")
             }
             
-            Section(header: Text("Duplicate Instead of Retype")) {
-                GuideDetailRow(icon: "plus.square.on.square", color: .orange,
-                               title: "Swipe right on any transaction",
+            Section(header: Text("Duplicate Instead of Retyping")) {
+                GuideDetailRow(icon: "plus.square.on.square", color: .accentColor,
+                               title: "Swipe Right on Any Transaction",
                                description: "Duplicate opens a new, pre-filled form — same account, category, amount, and remark, with today's date. One tap to save. For a repeat purchase, this is faster than a template.")
             }
             
@@ -44,10 +44,10 @@ struct PowerUserGuideView: View {
             
             Section(header: Text("Multiple Books")) {
                 GuideDetailRow(icon: "books.vertical.fill", color: .primary,
-                               title: "What books are for",
+                               title: "What Books Are For",
                                description: "A book is a completely isolated set of accounts and transactions. Use multiple books if you want to keep personal finances separate from other finances.")
                 GuideDetailRow(icon: "arrow.2.squarepath", color: .secondary,
-                               title: "Switching books",
+                               title: "Switching Books",
                                description: "Open Settings and tap the book name at the top. Each book has its own accounts, transactions, categories, and templates.")
             }
             

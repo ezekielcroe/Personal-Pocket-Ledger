@@ -9,16 +9,17 @@ struct LockView: View {
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "lock.shield.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.blue)
+                .font(.largeTitle)
+                .imageScale(.large)
+                .foregroundStyle(.tint)
 
-            Text("Pocket Ledger is Locked")
+            Text("Pocket Ledger is locked")
                 .font(.title2)
-                .fontWeight(.bold)
+                .fontWeight(.semibold)
 
             if !errorText.isEmpty {
                 Text(errorText)
-                    .foregroundColor(.red)
+                    .foregroundStyle(Color.problem)
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)

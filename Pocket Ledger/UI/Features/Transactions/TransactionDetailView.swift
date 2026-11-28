@@ -1,10 +1,28 @@
 import SwiftUI
 
+/// One transaction's details, with Edit, Duplicate and Delete. It's opened
+/// from the Transactions list, an account, a group or an Insights
+/// breakdown, so it carries its own actions rather than relying on the
+/// screen that opened it.
 struct TransactionDetailView: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var transactionStore: TransactionStore
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
-    var transaction: Transaction
+    private let opened: Transaction
+
+    @State private var isEditing = false
+    @State private var isDuplicating = false
+    @State private var transactionToDelete: Transaction?
+
+    init(transaction: Transaction) {
+        self.opened = transaction
+    }
+
+    /// The stored version, so an edit shows here straight away.
+    private var transaction: Transaction {
+        transactionStore.transactions.first { $0.id == opened.id } ?? opened
+    }
 
     var body: some View {
         List {
@@ -12,19 +30,14 @@ struct TransactionDetailView: View {
             Section {
                 VStack(alignment: .center, spacing: 8) {
                     // Badge
-                    Text(displayType)
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(displayColor.opacity(0.1))
-                        .foregroundColor(displayColor)
-                        .cornerRadius(8)
-                    
+                    Label(displayType, systemImage: MoneyDirection(transaction).arrow ?? "arrow.left.arrow.right")
+                        .font(.subheadline)
+                        .foregroundStyle(MoneyDirection(transaction).color)
+
                     // Amount
-                    Text(transaction.amount.formattedCurrency(symbol: currencySymbol))
-                        .font(.system(size: 42, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
+                    Text("\(isTransfer ? "" : (transaction.type == .inflow ? "+" : "−"))\(transaction.amount.formattedCurrency(symbol: currencySymbol))")
+                        .font(.heroAmount)
+                        .foregroundStyle(MoneyDirection(transaction).color)
                     
                     Text(transaction.date.formatted(date: .long, time: .shortened))
                         .foregroundColor(.secondary)
@@ -54,8 +67,9 @@ struct TransactionDetailView: View {
                     HStack {
                         Text("Outlier")
                         Spacer()
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(.orange)
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Yes")
                     }
                 }
             }
@@ -69,6 +83,35 @@ struct TransactionDetailView: View {
         }
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { isDuplicating = true } label: {
+                    Label("Duplicate", systemImage: "plus.square.on.square")
+                }
+                Button(role: .destructive) { transactionToDelete = transaction } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                Button("Edit") { isEditing = true }
+            }
+        }
+        .sheet(isPresented: $isEditing) {
+            AddTransactionView(editingTransaction: transaction)
+        }
+        .sheet(isPresented: $isDuplicating) {
+            AddTransactionView(duplicatingTransaction: transaction)
+        }
+        .confirmingDeletion(of: $transactionToDelete) { transaction in
+            transaction.remark.isEmpty
+                ? "Delete This \(transaction.amount.formattedCurrency(symbol: currencySymbol)) Transaction?"
+                : "Delete “\(transaction.remark)”?"
+        } message: { transaction in
+            transaction.linkedTransactionID == nil
+                ? "This can't be undone."
+                : "Both sides of this transfer are deleted. This can't be undone."
+        } delete: { transaction in
+            transactionStore.deleteTransaction(transaction)
+            dismiss()
+        }
     }
 
     // MARK: - Helpers
@@ -94,13 +137,9 @@ struct TransactionDetailView: View {
     
     private var displayType: String {
         if isTransfer { return "Transfer" }
-        return transaction.type == .inflow ? "Inflow" : "Outflow"
+        return transaction.type == .inflow ? "Money In" : "Money Out"
     }
-    
-    private var displayColor: Color {
-        if isTransfer { return .blue }
-        return transaction.type == .inflow ? .green : .red
-    }
+
 }
 
 /// A simple helper row for key-value pairs

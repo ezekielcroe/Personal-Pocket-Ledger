@@ -19,7 +19,7 @@ struct HelpView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Welcome to Pocket Ledger")
                                 .font(.title2)
-                                .fontWeight(.bold)
+                                .fontWeight(.semibold)
                             Text("Read through this guide to understand the system, then tap Get Started when you're ready.")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
@@ -34,7 +34,7 @@ struct HelpView: View {
                     NavigationLink(destination: GettingStartedView()) {
                         ManualRow(
                             icon: "map.fill",
-                            color: .green,
+                            color: .accentColor,
                             title: "Getting Started",
                             subtitle: "Your first 10 minutes with the app."
                         )
@@ -46,7 +46,7 @@ struct HelpView: View {
                     NavigationLink(destination: ManifestoView()) {
                         ManualRow(
                             icon: "sparkles",
-                            color: .yellow,
+                            color: .accentColor,
                             title: "The Philosophy",
                             subtitle: "Minding your Money."
                         )
@@ -58,7 +58,7 @@ struct HelpView: View {
                     NavigationLink(destination: AccountsGuideView()) {
                         ManualRow(
                             icon: "building.columns.fill",
-                            color: .blue,
+                            color: .accentColor,
                             title: "The Four Pillars",
                             subtitle: "Debit, Goal, Limit, and Debt."
                         )
@@ -67,7 +67,7 @@ struct HelpView: View {
                     NavigationLink(destination: TaxonomyGuideView()) {
                         ManualRow(
                             icon: "text.alignleft",
-                            color: .orange,
+                            color: .accentColor,
                             title: "Taxonomy",
                             subtitle: "Categories, Remarks, and the Orthogonal Strategy."
                         )
@@ -76,7 +76,7 @@ struct HelpView: View {
                     NavigationLink(destination: InsightsGuideView()) {
                         ManualRow(
                             icon: "chart.bar.fill",
-                            color: .teal,
+                            color: .accentColor,
                             title: "Insights",
                             subtitle: "Breakdowns, Buckets, and the Remark Lookup."
                         )
@@ -85,9 +85,9 @@ struct HelpView: View {
                     NavigationLink(destination: ReconciliationGuideView()) {
                         ManualRow(
                             icon: "checkmark.seal.fill",
-                            color: .green,
+                            color: .accentColor,
                             title: "Reconciliation",
-                            subtitle: "The Traffic Light System & The Plug."
+                            subtitle: "How fresh each balance is, and the plug."
                         )
                     }
                 }
@@ -97,7 +97,7 @@ struct HelpView: View {
                     NavigationLink(destination: InterfaceGuideView()) {
                         ManualRow(
                             icon: "hand.tap.fill",
-                            color: .purple,
+                            color: .accentColor,
                             title: "Interface Ergonomics",
                             subtitle: "Thumb-first design and gestures."
                         )
@@ -138,7 +138,7 @@ struct HelpView: View {
                             dismiss()
                         }
                         .fontWeight(.semibold)
-                        .foregroundColor(.green)
+                        .foregroundStyle(.tint)
                     }
                 }
             }

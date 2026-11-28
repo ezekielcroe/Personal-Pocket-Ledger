@@ -109,8 +109,9 @@ struct BackupsView: View {
         } message: {
             Text("This backup will be permanently deleted.")
         }
-        .alert("Backup Problem", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert("Backup Didn't Finish", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("Copy Error Details") { UIPasteboard.general.string = errorMessage }
+            Button("Close", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }

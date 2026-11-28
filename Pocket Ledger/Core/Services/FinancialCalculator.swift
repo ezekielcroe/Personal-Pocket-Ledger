@@ -39,6 +39,19 @@ struct FinancialCalculator {
         }
     }
 
+    // MARK: - Debt Payments
+
+    /// The most that can be paid into `account` without taking a Debt
+    /// account below zero, which is what's still owed. Transactions in
+    /// `excludedIDs` are left out first, so editing a payment gives its own
+    /// amount back. Nil for other account types, which have no cap.
+    static func maxPayment(into account: Account, in transactions: [Transaction],
+                           excluding excludedIDs: Set<UUID> = []) -> Decimal? {
+        guard account.accountType == .debt else { return nil }
+        let others = transactions.filter { !excludedIDs.contains($0.id) }
+        return max(balance(for: account, in: others), 0)
+    }
+
     // MARK: - Account Statistics
     
     /// Lifetime totals and monthly averages for an account.

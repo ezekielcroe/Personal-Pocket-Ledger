@@ -40,6 +40,7 @@ struct ExportView: View {
     @State private var shareItem: ShareItem?
     @State private var errorMessage: String?
     @State private var isPreparing = false
+    @State private var showsMissing = false
 
     var body: some View {
         Form {
@@ -59,17 +60,20 @@ struct ExportView: View {
 
             Section {
                 Button {
-                    Task { await prepare(forSharing: false) }
+                    attemptExport(forSharing: false)
                 } label: {
                     Label("Save to Files", systemImage: "folder")
                 }
                 Button {
-                    Task { await prepare(forSharing: true) }
+                    attemptExport(forSharing: true)
                 } label: {
                     Label("Share…", systemImage: "square.and.arrow.up")
                 }
+                if showsMissing && !canExport {
+                    MissingFieldNote(text: "Choose at least one account to export")
+                }
             }
-            .disabled(isPreparing || !canExport)
+            .disabled(isPreparing)
 
             if kind == .backup {
                 Section {
@@ -97,7 +101,8 @@ struct ExportView: View {
                 .presentationDetents([.medium, .large])
         }
         .alert("Couldn't Export", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
+            Button("Copy Error Details") { UIPasteboard.general.string = errorMessage }
+            Button("Close", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -212,6 +217,16 @@ struct ExportView: View {
 
     private var canExport: Bool {
         kind == .backup || selectedAccountIDs?.isEmpty != true
+    }
+
+    /// Exports, or says what's missing when no account is chosen.
+    private func attemptExport(forSharing: Bool) {
+        guard canExport else {
+            showsMissing = true
+            Haptics.notify(.warning)
+            return
+        }
+        Task { await prepare(forSharing: forSharing) }
     }
 
     private func prepare(forSharing: Bool) async {

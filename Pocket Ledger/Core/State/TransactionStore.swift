@@ -23,6 +23,9 @@ class TransactionStore: ObservableObject {
         didSet { remarkIndexCache = nil } // system-category IDs may change
     }
     @Published var templates: [TransactionTemplate] = []
+    /// Transactions recorded moments ago, so the list can point them out
+    /// once. The list clears this after showing them.
+    @Published var justAddedIDs: Set<UUID> = []
     @Published var insightPresets: [InsightPreset] = []
     @Published var remarkBuckets: [RemarkBucket] = []
     
@@ -161,6 +164,7 @@ class TransactionStore: ObservableObject {
                                       isOutlier: isOutlier,
                                       remark: remark)
         transactions.append(transaction)
+        justAddedIDs.insert(transaction.id)
         accountStore?.recomputeBalances(using: transactions)
         save()
     }
@@ -202,6 +206,7 @@ class TransactionStore: ObservableObject {
         transactions.append(Transaction(id: inID, linkedTransactionID: outID, type: .inflow,
                                         accountID: toAccountID, categoryID: inCategory, amount: amount,
                                         date: date, isOutlier: isOutlier, remark: remark))
+        justAddedIDs.formUnion([outID, inID])
         accountStore?.recomputeBalances(using: transactions)
         save()
     }

@@ -80,11 +80,21 @@ struct ManageCategoriesView: View {
                 
                 // EMPTY STATE
                 if activeInflow.isEmpty && activeOutflow.isEmpty && archivedCategories.isEmpty {
-                    Section {
-                        Text("No categories found")
-                            .foregroundColor(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding()
+                    if searchText.isEmpty {
+                        ContentUnavailableView {
+                            Label("No Categories Yet", systemImage: "folder")
+                        } description: {
+                            Text("A few broad categories, such as Food, Housing and Transport, keep your Insights readable.")
+                        } actions: {
+                            Button("Add Category") { showingAddSheet = true }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    } else {
+                        ContentUnavailableView {
+                            Label("No Categories Match “\(searchText)”", systemImage: "magnifyingglass")
+                        } actions: {
+                            Button("Clear Search") { searchText = "" }
+                        }
                     }
                 }
             }
@@ -96,8 +106,14 @@ struct ManageCategoriesView: View {
             .sheet(item: $categoryToEdit) { category in
                 EditCategoryView(category: category)
             }
-            .floatingAddButton {
-                showingAddSheet = true
+            .safeAreaInset(edge: .bottom) {
+                BottomActionBar {
+                    Button { showingAddSheet = true } label: {
+                        Label("Add Category", systemImage: "plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
             }
             .confirmingDeletion(of: $categoryToDelete) { category in
                 "Delete “\(category.name)”?"
@@ -137,7 +153,7 @@ struct ManageCategoriesView: View {
             Button { categoryToEdit = category } label: {
                 Label("Edit", systemImage: "pencil")
             }
-            .tint(.blue)
+            .tint(.accentColor)
         }
         .swipeActions(edge: .trailing) {
             // TOGGLE ARCHIVE ACTION
@@ -150,7 +166,7 @@ struct ManageCategoriesView: View {
                     Label("Archive", systemImage: "archivebox")
                 }
             }
-            .tint(category.isArchived ? .gray : .orange)
+            .tint(.gray)
             
             Button(role: .destructive) { categoryToDelete = category } label: {
                 Label("Delete", systemImage: "trash")
@@ -161,7 +177,7 @@ struct ManageCategoriesView: View {
     // MARK: - Actions
     
     private func toggleArchive(_ category: Category) {
-        withAnimation {
+        withMotion {
             transactionStore.setCategory(category, archived: !category.isArchived)
         }
     }

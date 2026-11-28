@@ -52,8 +52,9 @@ struct CloudSyncSettingsView: View {
         } message: {
             Text("Every Pocket Ledger book stored in iCloud will be deleted, and sync turns off. Other devices keep their own copies. Books on this device aren't affected.")
         }
-        .alert("iCloud Sync", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert("iCloud Sync Stopped", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("Copy Error Details") { UIPasteboard.general.string = errorMessage }
+            Button("Close", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -65,16 +66,19 @@ struct CloudSyncSettingsView: View {
         case .off:
             Text("Off")
         case .starting:
-            HStack(spacing: 6) { ProgressView(); Text("Setting up") }
+            HStack(spacing: 6) { ProgressView(); Text("Setting Up…") }
         case .syncing:
             HStack(spacing: 6) { ProgressView(); Text("Syncing") }
         case .upToDate:
             Label("Up to Date", systemImage: "checkmark.icloud")
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.confirmed)
         case .unavailable(let message), .failed(let message):
-            Text(message)
-                .foregroundStyle(.orange)
-                .multilineTextAlignment(.trailing)
+            Label {
+                Text(message).multilineTextAlignment(.trailing)
+            } icon: {
+                Image(systemName: "exclamationmark.icloud").foregroundStyle(Color.caution)
+            }
+            .foregroundStyle(.secondary)
         }
     }
 
