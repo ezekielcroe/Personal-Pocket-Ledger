@@ -3,9 +3,10 @@ import Foundation
 /// Represents a financial container such as a bank account, credit card, savings goal, or debt.
 ///
 /// Accounts can be categorized into four types based on `isCredit` and `targetAmount`:
-/// - **Debit** (isCredit: false, targetAmount: nil): Cash, checking accounts
-/// - **Goal** (isCredit: false, targetAmount: set): Savings goals with target dates
-/// - **Limit** (isCredit: true, targetAmount: set): Spending envelopes with monthly limits
+/// - **Debit** (isCredit: false, no target above 0): Cash, checking accounts
+/// - **Goal** (isCredit: false, targetAmount > 0): Savings goals with target dates
+/// - **Limit** (isCredit: true, targetAmount > 0): Cards with a spending limit. The
+///   balance is everything spent and repaid since the account began; it doesn't reset.
 /// - **Debt** (isCredit: true, targetAmount: nil or 0): Loans, installments with payoff goals
 nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     /// Unique identifier for the account.
@@ -70,19 +71,13 @@ nonisolated struct Account: Identifiable, Codable, Hashable, Sendable {
     }
     
     /// Computed property for account type classification
+    /// A target above zero makes a Goal (or a Limit, for credit); without
+    /// one the account is Debit (or Debt, for credit).
     var accountType: AccountType {
-        switch (isCredit, targetAmount) {
-        case (false, nil):
-            return .debit
-        case (false, .some(let target)) where target > 0:
-            return .goal
-        case (true, .some(let target)) where target > 0:
-            return .limit
-        case (true, nil), (true, .some(0)):
-            return .debt
-        default:
-            return .debt
+        guard let target = targetAmount, target > 0 else {
+            return isCredit ? .debt : .debit
         }
+        return isCredit ? .limit : .goal
     }
 }
 

@@ -68,6 +68,8 @@ final class LedgerCoreTests: XCTestCase {
         XCTAssertEqual(Account(name: "c", isCredit: true, targetAmount: 500).accountType, .limit)
         XCTAssertEqual(Account(name: "d", isCredit: true).accountType, .debt)
         XCTAssertEqual(Account(name: "e", isCredit: true, targetAmount: 0).accountType, .debt)
+        XCTAssertEqual(Account(name: "f", targetAmount: 0).accountType, .debit)
+        XCTAssertEqual(Account(name: "g", targetAmount: -5).accountType, .debit)
     }
 
     // MARK: - Groups
