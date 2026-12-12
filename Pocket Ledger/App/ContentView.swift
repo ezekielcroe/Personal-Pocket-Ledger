@@ -23,6 +23,7 @@ struct ContentView: View {
                 globalAddAccountTrigger: $showAddAccount,
                 globalAddGroupTrigger: $showAddGroup
             )
+            .stacksWhenNarrow()
             .tabItem { Label("Accounts", systemImage: "building.columns") }
             .tag(0)
             
@@ -30,6 +31,7 @@ struct ContentView: View {
             TransactionListView(
                 globalAddTransactionTrigger: $showAddTransaction
             )
+            .stacksWhenNarrow()
             .tabItem { Label("Transact", systemImage: "arrow.left.arrow.right") }
             .tag(1)
             
@@ -45,6 +47,7 @@ struct ContentView: View {
             
             // Tab 5: More
             SettingsView()
+                .stacksWhenNarrow()
                 .tabItem { Label("More", systemImage: "ellipsis.circle.fill") }
                 .tag(4)
         }

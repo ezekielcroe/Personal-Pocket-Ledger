@@ -15,7 +15,11 @@ struct SettingsView: View {
     @State private var backupToRestore: IdentifiedContents?
     /// The page open in the detail column (see SettingsPage).
     @State private var selectedPage: SettingsPage?
-    
+    /// Starts with the list showing. The automatic default hides it in a
+    /// regular-width portrait window (an unfolded iPhone Duo held upright),
+    /// leaving only the empty detail pane.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
     // MARK: - Persistent Settings
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
     @AppStorage("selectedTheme") private var selectedTheme: Int = 0
@@ -29,7 +33,7 @@ struct SettingsView: View {
     var body: some View {
         // On a wide screen the list stays on the left and each page opens
         // beside it; on a narrow one this collapses to a normal push.
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selectedPage) {
                 // MARK: - 1. Books & Organization
                 Section(header: Text("Management")) {
@@ -194,6 +198,7 @@ struct SettingsView: View {
                                        description: Text("Choose a setting from the list."))
             }
         }
+        .navigationSplitViewStyle(.balanced)
     }
     
     @ViewBuilder

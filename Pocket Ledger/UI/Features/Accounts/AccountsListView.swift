@@ -21,7 +21,11 @@ struct AccountsListView: View {
     /// (iPad, an unfolded iPhone Duo) it shows beside the list; on a narrow
     /// one the split view collapses and this drives a normal push.
     @State private var selection: AccountsRoute?
-    
+    /// Starts with the list showing. The automatic default hides it in a
+    /// regular-width portrait window (an unfolded iPhone Duo held upright),
+    /// leaving only the empty detail pane.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
     // MARK: - Expansion States
     @State private var isDebitExpanded = true
     @State private var isGoalsExpanded = true
@@ -49,7 +53,7 @@ struct AccountsListView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             accountsList
                 .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
         } detail: {
@@ -57,7 +61,7 @@ struct AccountsListView: View {
                 detail
             }
         }
-    }
+        .navigationSplitViewStyle(.balanced)    }
     
     @ViewBuilder
     private var detail: some View {
