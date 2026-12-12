@@ -15,6 +15,10 @@ struct TransactionListView: View {
     @State private var transactionToDuplicate: Transaction?
     /// On a wide screen, the transaction shown beside the list.
     @State private var detailTransactionID: Transaction.ID?
+    /// Starts with the list showing. The automatic default hides it in a
+    /// regular-width portrait window (an unfolded iPhone Duo held upright),
+    /// leaving only the empty detail pane.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var transactionToDelete: Transaction?
     
     // Multi-Selection State
@@ -42,12 +46,13 @@ struct TransactionListView: View {
 
     var body: some View {
         if showsDetailColumn {
-            NavigationSplitView {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
                 mainContent
                     .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 520)
             } detail: {
                 NavigationStack { detailColumn }
             }
+            .navigationSplitViewStyle(.balanced)
         } else {
             NavigationStack { mainContent }
         }
