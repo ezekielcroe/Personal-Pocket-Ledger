@@ -1,99 +1,50 @@
 # Pocket Ledger
 
-**A simple, offline personal finance app built on zero-budgeting principles.**
+A personal finance app for iPhone and iPad. You record each transaction yourself, which keeps you close to where your money goes. It works offline, needs no account, and keeps your data on your device unless you turn on iCloud Sync.
 
-Pocket Ledger is designed for those who want to be active guardians of their wealth. While other finance apps try to do the work for you, the automation often leaves you disconnected from the reality of your balance. Pocket Ledger provides *helpful friction* — it asks you to pause, think, and record every transaction yourself.
+## Accounts
 
-The result is a diagnostic tool that helps you understand the *why* behind your money, reducing the decision fatigue and anxiety that so often comes with financial management.
+Every account is one of four types, and each type has its own rule.
 
----
-
-## The Four Pillars
-
-Your money is organised into four distinct account types, each built around a behavioural contract — whether money is for *Now* or the *Future*, and whether it is *Free* to spend or *Locked* away.
-
-| Account | Role | Behaviour |
+| Type | For | Rule |
 |---|---|---|
-| **Debit** — The Liquid Hub | Your everyday "Now" money | Standard checking accounts and cash. Money flows freely in and out. |
-| **Goal** — The Vault | Savings for the "Future" | Funds are locked until you reach your target, preventing the accidental leakage that quietly drains savings. |
-| **Limit** — The Capacity Tank | A healthier view of credit | Tracks *available capacity* rather than debt. Your credit card is a finite envelope — spending depletes it, repayment refills it. |
-| **Debt** — The Sink | A liability to be destroyed | Outflows are blocked. Every transfer in is a visible victory, shrinking the balance toward zero; it can never go below zero. |
+| **Debit** | Cash and everyday bank accounts | Money moves in and out freely. |
+| **Goal** | Savings with a target | You can't spend from it directly. Move money out with a transfer. |
+| **Limit** | Credit cards | Shows how much of the limit you've used. |
+| **Debt** | Loans and instalments | Only payments go in, and it never drops below zero. |
 
----
+## Recording
 
-## Features
+- Open the **Add** tab, pick Inflow, Outflow or Transfer, then tap the account. The form asks for the amount, a category and any details.
+- Details are **Who**, **Place**, **Tags** and a **Note**. Choose which ones the form shows in More → Transaction Details.
+- Amount fields work as calculators: `45 / 2` gives 22.50.
+- **Templates** sit under their account in the Add tab and can remind you daily, weekly or monthly.
 
-### Intentional Insights
+## Insights
 
-- **Where It Went** — Each period shows Income, then where it went across the pillars: **Spent**, **Saved** into Goals, **Debt paid**, and what's **Left over**. One-off purchases are shown separately, so an unusual month doesn't look like a bad one.
-- **A Fair Comparison** — While a month is still in progress, it's compared with the same point last month, not with the whole of it. A trend chart marks your typical month.
-- **Every Number Opens Up** — Tap any figure to see exactly the transactions behind it.
-- **Know What to Trust** — If an account hasn't been verified in a while, or the period contains reconciliation plugs, Insights says so, rather than presenting shaky numbers as fact.
-- **Multi-Ledger Isolation** — Keep Personal, Business, and Side-Hustle books strictly separate. Switching between ledgers is instant; the data never mixes.
+- **Where It Went** splits income into spent, saved, debt paid and left over.
+- **Pace** and **What Changed** compare this period with your usual one, with one-off purchases left out.
+- **Breakdown** groups spending or income by category, account, who, place, tag or bucket. Tap any row to see its transactions.
+- Edit Cards hides the cards you don't use.
 
-### Categories, Remarks & Tags
+## Reconciling
 
-Three independent dimensions, each answering a different question:
+Compare an account with your bank. If the two differ, Reconcile adds an adjustment for the gap, and adjustments stay out of your income and spending figures.
 
-| | Answers | Example |
-|---|---|---|
-| **Category** | *What* — broad and permanent | Food, Housing, Transport |
-| **Remark** | *Who* — the payee, in plain words | Starbucks, FairPrice, Client lunch |
-| **#tag** (in the remark) | *Why* — a deliberate label | `#work`, `#datenight`, `#japantrip` |
+## Your data
 
-Keep categories broad and remarks specific, and your charts stay readable at scale.
+- Saved on the device with iOS file protection, so it's encrypted while the phone is locked.
+- Optional extras: iCloud Sync, automatic backups, a Face ID lock, JSON backups and CSV export.
+- Separate books (Personal and Business, say) never mix.
 
-- **Buckets** group remarks under one name without a new category for every merchant: a `Coffee` bucket with the terms `starbucks`, `*bean` and `#coffee` gathers them all. Buckets are searches, not labels, so adding a term regroups your entire history instantly. The editor previews exactly which remarks a bucket catches.
-- **Remark Lookup** — type any word or `#tag` on the Insights page to get its total, count, average and trend.
+Details are in the [Privacy Policy](Privacy_Policy.md).
 
-### Built for Day-to-Day Realities
+## Building
 
-- **Freshness at a Glance** — Every account shows whether its balance is Checked, due a check soon, or overdue, based on how recently you verified it against your bank. You always know exactly how much you can trust your data.
-- **The Plug** — If the app and your bank disagree by a few dollars, don't waste hours hunting for the discrepancy. The reconciliation tool calculates the difference and inserts an adjustment to close the gap. Plugs are kept out of your income and spending figures. *Perfection is the enemy of consistency.*
-
-### Fast, Deliberate Capture
-
-- **Math Engine** — Every amount field is a calculator. Splitting a $45.00 dinner? Type `45 / 2` and the result ($22.50) appears as you type.
-- **Less Tapping, Same Thinking** — Your last-used account is pre-selected, your most-used categories are one tap away, and past remarks and #tags complete as you type. When a remark matches one you've used before, the form offers what you did last time — but never applies it without your tap.
-- **Templates & Smart Reminders** — Save recurring transactions as templates. Attach a daily, weekly, or monthly reminder, and the notification deep-links straight into the pre-filled form.
-- **Thumb-Friendly Design** — Built for one-handed use. Save, Add, and Cancel are always within reach of your thumb. "Save and Add Another" records one entry and starts the next.
-- **Keyboard Shortcuts** — Full iPad and Mac keyboard navigation with `⌘1`, `⌘T`, `⌘A`, and more.
-
-### Privacy First
-
-Your data stays on your device. Pocket Ledger is offline-first and uses encrypted local storage. Your financial life is never sent anywhere without your explicit command.
-
-- **iCloud Sync** (opt-in) keeps every book up to date across your iPhone and iPad, in your own private iCloud database, with book contents in encrypted fields.
-- **Automatic Backups** (opt-in) save dated copies of every book, daily or weekly, on the device or in iCloud Drive.
-- Export to **JSON** for a backup of one book or all of them, and restore any book from it.
-- Export to **CSV** for tax records or your accountant, filtered by period and account.
-- Save to Files or send straight from the share sheet.
-
----
-
-## Getting Started
-
-1. **Create your accounts** — mirror what you actually have: a checking account, any credit cards, savings goals, and any outstanding debts.
-2. **Set up a few broad categories** — Housing, Food, Transport, Income. Five to eight is plenty.
-3. **Record your first transaction** — tap `+`, choose Inflow, Outflow, or Transfer, type the amount, pick an account and category, and save. Write the payee in the remark; add a #tag if there's a reason worth tracking.
-4. **Reconcile weekly** — open your bank app, compare balances, and use the Reconcile tool if anything is off.
-
-The built-in User Manual (tap **Help** in Settings) covers every feature in detail.
-
----
-
-## Technical Notes
-
-- **Platform:** iOS 17+
-- **Language:** Swift / SwiftUI
-- **Storage:** Local JSON with `.completeFileProtection` encryption at rest
-- **Sync:** Optional, via CloudKit (`CKSyncEngine`), one record zone per book
-- **Layout:** Adapts from the iPhone Duo's outer screen to its unfolded screen and iPad, with side-by-side lists and details on wide screens
-- **No network access required**
-- **No account or subscription required**
-
----
+- iOS 17.6 or later, on iPhone and iPad. Written in Swift and SwiftUI; sync uses CloudKit.
+- Open `Pocket Ledger.xcodeproj` in Xcode and run the **Pocket Ledger** scheme. The tests run from the same scheme.
+- The in-app guide (More → User Guide) explains every feature.
 
 ## License
 
-This project is a personal project for learning. Copyright © 2026 Zhi Zheng Yeo
+A personal project for learning. Copyright © 2026 Zhi Zheng Yeo.
