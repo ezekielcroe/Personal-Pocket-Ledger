@@ -210,9 +210,6 @@ nonisolated struct InsightsResult: Sendable {
 
     /// The trend's periods, oldest first, ending with the one on screen.
     var trend: [PeriodSummary] = []
-    /// Typical value of each flow in earlier complete periods (one-offs
-    /// left out); missing below three periods.
-    var trendTypical: [WaterfallKind: RobustStats.Typical] = [:]
 
     var pace: PaceResult?
     var movers: MoversResult?
@@ -261,11 +258,6 @@ nonisolated enum InsightsEngine {
         result.trend = index.buckets.suffix(input.trendCount).map {
             PeriodSummary(label: $0.period.label, interval: $0.interval, isInProgress: $0.period.isInProgress,
                           hasHistory: $0.hasHistory, flows: $0.flows)
-        }
-        let typicalFlows = earlier.map(\.excludingOneOffs)
-        for kind in [WaterfallKind.spent, .income, .saved, .debtPaid, .leftOver] {
-            let values = typicalFlows.map { ItemDetailBuilder.value(of: kind, in: $0) }
-            result.trendTypical[kind] = RobustStats.typical(values)
         }
 
         if input.periodKind != .allTime, let bucket = index.current {

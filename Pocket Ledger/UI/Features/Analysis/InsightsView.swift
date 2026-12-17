@@ -2,14 +2,15 @@
 //  InsightsView.swift
 //  Pocket Ledger
 //
-//  Pattern 9, Analytics / Reporting (Analytical). The page leads with what
-//  changed, then explains where the money went, then lets you explore.
+//  Pattern 9, Analytics / Reporting (Analytical). The page reads as a
+//  story: this period's result (Where It Went), whether you're on track
+//  (Pace), what stood out (What Changed), then history and detail.
 //
-//  Controls that change which data is shown (period, Spending/Income,
-//  filters, saved views) sit in the control row and scope every card.
-//  Controls that change how one card draws the same data (the breakdown
-//  dimension, the trend's flow) sit in that card. Every figure opens to
-//  the transactions behind it.
+//  Controls that change which data is shown (period, filters, saved views)
+//  sit in the control row and toolbar and scope every card. Controls that
+//  change one card (the breakdown's Spending/Income and dimension) sit in
+//  that card. People choose which cards appear in Edit Cards; the order
+//  stays fixed.
 //
 
 import SwiftUI
@@ -22,11 +23,14 @@ struct InsightsView: View {
     @State var showingFilterSheet = false
     @State var showingPresetPicker = false
     @State var showingReconcile = false
+    @State var showingCardsSheet = false
+    @AppStorage(InsightCard.hiddenKey) var hiddenCardsStored = ""
     /// "Move to a Goal": the amount the transfer form opens with.
     @State var goalTransfer: GoalTransfer?
-    /// Where a chart tap leads.
+    /// The item a waterfall column opens, and the day a calendar tap opens.
     @State var openedItem: OpenedItem?
     @State var openedDay: Date?
+    /// The trend period tapped to reveal its figures.
     @State var trendSelection: Date?
     @State var breakdownSearch = ""
     @AppStorage("currencySymbol") var currencySymbol: String = "$"
@@ -35,6 +39,10 @@ struct InsightsView: View {
     @AppStorage("fiscalStartDay") var fiscalStartDay: Int = 1
 
     var result: InsightsResult { viewModel.result }
+
+    func shows(_ card: InsightCard) -> Bool {
+        !InsightCard.hidden(from: hiddenCardsStored).contains(card)
+    }
 
     struct GoalTransfer: Identifiable {
         let id = UUID()
@@ -71,6 +79,8 @@ struct InsightsView: View {
                     // Cards keep their last render while a recalculation
                     // runs; they dim only if it takes noticeably long.
                     .opacity(viewModel.isStale ? 0.6 : 1)
+
+                    editCardsFooter
                 }
                 .padding(.bottom, 32)
             }
@@ -138,6 +148,9 @@ struct InsightsView: View {
                         }
                 }
             }
+            .sheet(isPresented: $showingCardsSheet) {
+                InsightCardsSheet()
+            }
             .sheet(item: $goalTransfer) { transfer in
                 AddTransactionView(goalTransferAmount: transfer.amount)
             }
@@ -146,45 +159,65 @@ struct InsightsView: View {
 
     // MARK: - Layouts
 
-    /// Phone: one column, in reading order.
+    /// Phone: one column, in story order.
     @ViewBuilder
     var compactLayout: some View {
-        whatChangedCard
-        whereItWentCard
-        if result.pace != nil { paceCard }
-        trendCard
-        breakdownCard
-        billsCard
+        if shows(.whereItWent) { whereItWentCard }
+        if shows(.pace), result.pace != nil { paceCard }
+        if shows(.whatChanged) { whatChangedCard }
+        if shows(.trend) { trendCard }
+        if shows(.calendar) { heatmapCard }
+        if shows(.breakdown) { breakdownCard }
+        if shows(.bills) { billsCard }
     }
 
-    /// iPad and an unfolded Duo: what changed and where it went beside the
-    /// pace, trend and calendar; breakdown and bills side by side below.
+    /// iPad and an unfolded Duo: this period (result, pace, what changed)
+    /// beside its history (trend, calendar); breakdown and bills below.
     var regularLayout: some View {
         VStack(spacing: 16) {
             HStack(alignment: .top, spacing: 0) {
                 VStack(spacing: 16) {
-                    whatChangedCard
-                    whereItWentCard
+                    if shows(.whereItWent) { whereItWentCard }
+                    if shows(.pace), result.pace != nil { paceCard }
+                    if shows(.whatChanged) { whatChangedCard }
                 }
                 .frame(maxWidth: .infinity)
                 VStack(spacing: 16) {
-                    if result.pace != nil { paceCard }
-                    trendCard
-                    heatmapCard
+                    if shows(.trend) { trendCard }
+                    if shows(.calendar) { heatmapCard }
                 }
                 .frame(maxWidth: .infinity)
             }
             HStack(alignment: .top, spacing: 0) {
-                breakdownCard.frame(maxWidth: .infinity)
-                billsCard.frame(maxWidth: .infinity)
+                if shows(.breakdown) { breakdownCard.frame(maxWidth: .infinity) }
+                if shows(.bills) { billsCard.frame(maxWidth: .infinity) }
             }
         }
     }
 
+    /// Under the last card, or alone when every card is hidden.
+    var editCardsFooter: some View {
+        let allHidden = InsightCard.hidden(from: hiddenCardsStored).count == InsightCard.allCases.count
+        return VStack(spacing: 8) {
+            if allHidden {
+                Text("All cards are hidden.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            Button {
+                showingCardsSheet = true
+            } label: {
+                Label("Edit Cards", systemImage: "slider.horizontal.3")
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(.top, allHidden ? 24 : 0)
+    }
+
     // MARK: - Control Row
 
-    /// Period, its navigator and Spending/Income. Filters and saved views
-    /// sit in the toolbar. Any change here updates every card.
+    /// Period and its navigator. Filters and saved views sit in the
+    /// toolbar. Any change here updates every card.
     var controlRow: some View {
         VStack(spacing: 4) {
             Picker("Range", selection: $viewModel.timeRange) {
@@ -196,12 +229,6 @@ struct InsightsView: View {
             .padding(.top, 8)
 
             periodNavigator
-
-            Picker("View", selection: $viewModel.showsSpending) {
-                Text("Spending").tag(true)
-                Text("Income").tag(false)
-            }
-            .pickerStyle(.segmented)
         }
         .padding(.horizontal)
     }
@@ -270,6 +297,10 @@ struct InsightsView: View {
             }
             Button { showingPresetPicker = true } label: {
                 Label("Saved Views", systemImage: "bookmark")
+            }
+            Divider()
+            Button { showingCardsSheet = true } label: {
+                Label("Edit Cards", systemImage: "slider.horizontal.3")
             }
         } label: {
             Image(systemName: isFilterActive

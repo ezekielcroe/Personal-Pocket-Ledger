@@ -118,6 +118,7 @@
 		FEC7034E2F3B093900B6BC19 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC7034D2F3B093900B6BC19 /* NotificationManager.swift */; };
 		FEC7035A2F3B634E00B6BC19 /* AnalyticsTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC703592F3B634E00B6BC19 /* AnalyticsTypes.swift */; };
 		FEC7AA012F3B07EC00B6BC19 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC7AA002F3B07EC00B6BC19 /* Theme.swift */; };
+		AB08659129D7A479FA86AADD /* InsightCardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBDBF49273EA7509BA634A0 /* InsightCardSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -244,6 +245,7 @@
 		FEC7034D2F3B093900B6BC19 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		FEC703592F3B634E00B6BC19 /* AnalyticsTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsTypes.swift; sourceTree = "<group>"; };
 		FEC7AA002F3B07EC00B6BC19 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		ABBDBF49273EA7509BA634A0 /* InsightCardSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCardSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -403,6 +405,7 @@
 		FEC702EB2F3B07EC00B6BC19 /* Analysis */ = {
 			isa = PBXGroup;
 			children = (
+				ABBDBF49273EA7509BA634A0 /* InsightCardSettings.swift */,
 				ABB77784B81B78E15F49CFCE /* InsightItemDetailView.swift */,
 				ABF2875611A38E4842A88AF3 /* InsightsView+Changes.swift */,
 				AB77597C2124269F551982E7 /* InsightsView+Trend.swift */,
@@ -678,6 +681,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB08659129D7A479FA86AADD /* InsightCardSettings.swift in Sources */,
 				ABDCC63288F557D511091AD5 /* InsightItemDetailView.swift in Sources */,
 				AB11827064261B897CF05984 /* InsightsView+Changes.swift in Sources */,
 				AB0832C36796C6BA9FD3E622 /* InsightsView+Trend.swift in Sources */,

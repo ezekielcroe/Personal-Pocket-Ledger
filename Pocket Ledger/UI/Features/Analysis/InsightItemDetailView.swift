@@ -124,7 +124,9 @@ struct InsightItemDetailView: View {
             TrendColumnsChart(bars: bars, typical: detail.typical, tint: tint,
                               currencySymbol: currencySymbol, title: title, selection: $selection)
                 .frame(height: 190)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+            ChartKey(items: trendKey(detail, bars: bars))
+                .padding(.bottom, 4)
             if let selected = bars.first(where: { $0.start == selection }) {
                 Text("\(selected.label)\(selected.isInProgress ? " so far" : ""): \(selected.value.money.formattedCurrency(symbol: currencySymbol))"
                      + (selected.lastYear.map { " · last year \($0.money.formattedCurrency(symbol: currencySymbol))" } ?? ""))
@@ -137,13 +139,22 @@ struct InsightItemDetailView: View {
         }
     }
 
-    private func trendFooter(_ detail: ItemDetailResult) -> String {
-        var parts: [String] = []
-        if detail.typical != nil {
-            parts.append("The band is the usual range in earlier \(noun)s, one-offs left out.")
+    private func trendKey(_ detail: ItemDetailResult, bars: [TrendBar]) -> [ChartKeyItem] {
+        var items: [ChartKeyItem] = []
+        if let typical = detail.typical {
+            items.append(ChartKeyItem(swatch: .dashed,
+                                      text: "Typical \(typical.median.money.formattedCurrency(symbol: currencySymbol))"))
         }
-        if detail.points.contains(where: { $0.lastYear != nil }) {
-            parts.append("Hollow circles mark the same month last year.")
+        if bars.contains(where: { $0.lastYear != nil }) {
+            items.append(ChartKeyItem(swatch: .hollowDot, text: "Same \(noun) last year"))
+        }
+        return items
+    }
+
+    private func trendFooter(_ detail: ItemDetailResult) -> String {
+        var parts: [String] = ["Tap a column to see its amount."]
+        if detail.typical != nil {
+            parts.append("The shaded band is the usual range in earlier \(noun)s, one-offs left out; columns outside it show their amount.")
         }
         return parts.joined(separator: " ")
     }

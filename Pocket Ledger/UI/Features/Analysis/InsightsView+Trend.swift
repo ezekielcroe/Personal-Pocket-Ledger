@@ -2,7 +2,8 @@
 //  InsightsView+Trend.swift
 //  Pocket Ledger
 //
-//  Insights: Pace (while the period is in progress) and the Trend.
+//  Insights: Pace (while the period is in progress) and Income and
+//  Spending over recent periods.
 //
 
 import SwiftUI
@@ -22,12 +23,23 @@ extension InsightsView {
                     .font(.subheadline)
                 PaceChart(pace: pace, ticks: paceTicks, currencySymbol: currencySymbol)
                     .frame(height: 180)
-                Text("Spending so far, one-offs left out. The shaded band is where your past \(pace.baselineCount) \(viewModel.periodNoun)s usually were by this point.")
+                ChartKey(items: [
+                    ChartKeyItem(swatch: .fill(.flowSpent),
+                                 text: "\(pace.spentSoFar.formattedCurrency(symbol: currencySymbol)) so far"),
+                    ChartKeyItem(swatch: .dashed, text: "Typical by now \(typicalByNow(pace))"),
+                ])
+                Text("One-offs are left out. The shaded band is where your past \(pace.baselineCount) \(viewModel.periodNoun)s usually were at each point.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             .insightCard()
         }
+    }
+
+    /// The typical curve's value at today's point in the period.
+    func typicalByNow(_ pace: PaceResult) -> String {
+        let point = pace.band.last { $0.share <= pace.shareNow } ?? pace.band.first
+        return (point?.median ?? 0).money.formattedCurrency(symbol: currencySymbol)
     }
 
     func projectionText(_ pace: PaceResult) -> String {
@@ -68,95 +80,53 @@ extension InsightsView {
         return ticks
     }
 
-    // MARK: - Trend
+    // MARK: - Income and Spending
 
-    /// Flows the trend can draw.
-    var trendFlows: [WaterfallKind] { [.spent, .income, .saved, .debtPaid, .leftOver] }
-
-    var trendBars: [TrendBar] {
-        result.trend.map { period in
-            TrendBar(label: period.label, start: period.interval.start,
-                     value: ItemDetailBuilder.value(of: viewModel.trendFlow, in: period.flows),
-                     isInProgress: period.isInProgress)
+    var incomeSpendingPoints: [IncomeSpendingPoint] {
+        result.trend.map {
+            IncomeSpendingPoint(label: $0.label, start: $0.interval.start,
+                                income: $0.flows.income.double, spent: $0.flows.spent.double,
+                                isInProgress: $0.isInProgress)
         }
     }
 
     var trendCard: some View {
-        let bars = trendBars
-        let flow = viewModel.trendFlow
-        let typical = result.trendTypical[flow]
+        let points = incomeSpendingPoints
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Trend")
-                    .font(.headline)
-                Spacer()
-                // Changes what this card draws, nothing else.
-                Picker("Flow", selection: $viewModel.trendFlow) {
-                    ForEach(trendFlows, id: \.self) { kind in
-                        Text(kind.title).tag(kind)
-                    }
-                }
-                .pickerStyle(.menu)
-            }
+            Text("Income and Spending")
+                .font(.headline)
 
-            if bars.allSatisfy({ $0.value == 0 }) {
-                Text("No \(flow.title.lowercased()) in the \(viewModel.periodNoun)s shown")
+            if points.allSatisfy({ $0.income == 0 && $0.spent == 0 }) {
+                Text("Nothing recorded in the \(viewModel.periodNoun)s shown")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 160)
             } else {
-                TrendColumnsChart(bars: bars, typical: typical, tint: flow.tint,
-                                  currencySymbol: currencySymbol, title: "\(flow.title) by \(viewModel.periodNoun)",
-                                  selection: $trendSelection,
-                                  onOpen: viewModel.supportsNavigation ? { bar in
-                                      viewModel.show(periodStarting: bar.start)
-                                  } : nil)
+                IncomeSpendingChart(points: points, currencySymbol: currencySymbol, selection: $trendSelection)
                     .frame(height: 170)
-
-                if let selected = bars.first(where: { $0.start == trendSelection }) {
-                    trendSelectionRow(selected)
-                }
+                ChartKey(items: [
+                    ChartKeyItem(swatch: .fill(.flowIncome), text: "Income"),
+                    ChartKeyItem(swatch: .fill(.flowSpent), text: "Spent"),
+                ])
+                trendSelectionRow(points.first { $0.start == trendSelection } ?? points.last!)
             }
-
-            Text(trendCaption(typical: typical))
-                .font(.caption)
-                .foregroundColor(.secondary)
         }
         .insightCard()
     }
 
-    /// The selected column's figure, and the way to that period.
-    func trendSelectionRow(_ bar: TrendBar) -> some View {
-        HStack {
-            Text("\(bar.label)\(bar.isInProgress ? " so far" : ""): \(bar.value.money.formattedCurrency(symbol: currencySymbol))")
+    /// The tapped period's figures, or the period on screen's when nothing
+    /// is tapped.
+    func trendSelectionRow(_ point: IncomeSpendingPoint) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(point.label)\(point.isInProgress ? " so far" : "")")
+                .font(.subheadline.weight(.semibold))
+            Text("In \(point.income.money.formattedCurrency(symbol: currencySymbol)) · Out \(point.spent.money.formattedCurrency(symbol: currencySymbol)) · \(point.leftOver >= 0 ? "Left" : "Over") \(abs(point.leftOver).money.formattedCurrency(symbol: currencySymbol))")
                 .font(.subheadline.monospacedDigit())
-            Spacer()
-            if viewModel.supportsNavigation, bar.start != viewModel.currentDateInterval.start {
-                Button {
-                    viewModel.show(periodStarting: bar.start)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("Show \(bar.label)")
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    }
-                    .font(.subheadline)
-                }
-                .frame(minHeight: 44)
-            }
+                .foregroundColor(.secondary)
+            Text(trendSelection == nil ? "Tap a \(viewModel.periodNoun) to see its figures." : "Tap it again to clear.")
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
-    }
-
-    func trendCaption(typical: RobustStats.Typical?) -> String {
-        var parts: [String] = []
-        if typical != nil {
-            parts.append("The band is your usual range in earlier \(viewModel.periodNoun)s, one-offs left out.")
-        }
-        if result.trend.last?.isInProgress == true {
-            parts.append("The lighter column is still in progress.")
-        }
-        if viewModel.supportsNavigation {
-            parts.append("Tap a column for its figure; tap again to go to that \(viewModel.periodNoun).")
-        }
-        return parts.joined(separator: " ")
+        .accessibilityElement(children: .combine)
     }
 }

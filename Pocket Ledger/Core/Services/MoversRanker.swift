@@ -172,28 +172,25 @@ nonisolated enum MoversRanker {
         }
     }
 
-    // MARK: Headline
+    // MARK: What drove it
 
-    /// The one sentence about the top mover, e.g. "Food is 40% above your
-    /// usual pace, mostly from more visits." Nil for a new item.
-    static func headline(for row: MoverRow, isInProgress: Bool) -> String? {
-        guard !row.isNew, row.typical.median > 0 else { return nil }
-        let percent = Int((abs(row.change) / row.typical.median * 100).rounded())
-        guard percent > 0 else { return nil }
-        let direction = row.change > 0 ? "above" : "below"
-        let usual = isInProgress ? "your usual pace" : "usual"
-        var sentence = "\(row.name) is \(percent)% \(direction) \(usual)"
+    /// Whether a change came mostly from how often or how much.
+    enum Driver: Equatable, Sendable {
+        case moreVisits, fewerVisits, biggerPurchases, smallerPurchases
+    }
 
-        if let count = row.count, let typicalCount = row.typicalCount, typicalCount > 0,
-           let average = row.average, let typicalAverage = row.typicalAverage, typicalAverage > 0, count > 0 {
-            let visits = log(Double(count) / typicalCount)
-            let ticket = log(average / typicalAverage)
-            if abs(visits) >= abs(ticket) {
-                sentence += visits > 0 ? ", mostly from more visits" : ", mostly from fewer visits"
-            } else {
-                sentence += ticket > 0 ? ", mostly from bigger purchases" : ", mostly from smaller purchases"
-            }
-        }
-        return sentence + "."
+    /// Compares the change in visit count with the change in average
+    /// ticket and names the larger. Nil without visit figures or for a new
+    /// item.
+    static func driver(for row: MoverRow) -> Driver? {
+        guard !row.isNew, let count = row.count, count > 0,
+              let typicalCount = row.typicalCount, typicalCount > 0,
+              let average = row.average, let typicalAverage = row.typicalAverage, typicalAverage > 0
+        else { return nil }
+        let visits = log(Double(count) / typicalCount)
+        let ticket = log(average / typicalAverage)
+        guard visits != 0 || ticket != 0 else { return nil }
+        if abs(visits) >= abs(ticket) { return visits > 0 ? .moreVisits : .fewerVisits }
+        return ticket > 0 ? .biggerPurchases : .smallerPurchases
     }
 }

@@ -6,7 +6,11 @@
 //  - Bars at most 24pt thick with 4pt rounded ends; lines 2pt; dots 8pt
 //    with a 2pt ring in the card's surface colour.
 //  - Typical bands are a 10% wash of the series hue; reference lines are
-//    1.5pt dashed in the secondary colour and end in a name and a number.
+//    1.5pt dashed in the secondary colour. Their name and number sit in a
+//    key under the chart (ChartKey), never inside the plot, where they
+//    collided with bars.
+//  - Every chart leaves headroom above its tallest mark for end labels.
+//  - Tapping selects a mark to reveal its figure; it never navigates.
 //  - Gridlines are solid hairlines. Labels are selective: an endpoint, an
 //    extreme, or the one item a card is about.
 //  - Text never wears a series colour, nothing is smaller than .caption,
@@ -32,6 +36,60 @@ enum ChartMetrics {
     /// Bars stay at most 24pt but thin out when many share the width.
     static func barWidth(count: Int) -> MarkDimension {
         count <= 8 ? .fixed(maxBarWidth) : count <= 13 ? .fixed(14) : .fixed(9)
+    }
+}
+
+/// The y-range for marks between `low` and `high`, with room above the
+/// tallest for its label (and below zero, when there are negatives).
+func chartDomain(_ values: [Double], headroom: Double = 0.18) -> ClosedRange<Double> {
+    let high = max(values.max() ?? 0, 1), low = min(values.min() ?? 0, 0)
+    let pad = (high - low) * headroom
+    return (low < 0 ? low - pad : 0)...(high + pad)
+}
+
+/// One entry in a chart's key: a swatch (or a dashed line) and its words.
+struct ChartKeyItem: Identifiable {
+    enum Swatch { case fill(Color), dashed, hollowDot }
+    let swatch: Swatch
+    let text: String
+    var id: String { text }
+}
+
+/// The key under a chart. Text stays in the normal colours; identity comes
+/// from the swatch beside it.
+struct ChartKey: View {
+    let items: [ChartKeyItem]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { entries }
+            VStack(alignment: .leading, spacing: 4) { entries }
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+    }
+
+    private var entries: some View {
+        ForEach(items) { item in
+            HStack(spacing: 6) {
+                swatch(item.swatch)
+                Text(item.text).fixedSize()
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @ViewBuilder
+    private func swatch(_ swatch: ChartKeyItem.Swatch) -> some View {
+        switch swatch {
+        case .fill(let color):
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
+        case .dashed:
+            Rectangle().stroke(Color.chartReference, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .frame(width: 16, height: 0.5)
+        case .hollowDot:
+            Circle().strokeBorder(Color.primary, lineWidth: 2).frame(width: 10, height: 10)
+        }
     }
 }
 
@@ -206,7 +264,6 @@ struct PaceChart: View {
     let currencySymbol: String
 
     var body: some View {
-        let typicalEnd = pace.band.last
         Chart {
             ForEach(pace.band) { point in
                 AreaMark(x: .value("Elapsed", point.share),
@@ -218,17 +275,6 @@ struct PaceChart: View {
                          series: .value("Series", "Typical"))
                     .foregroundStyle(Color.chartReference)
                     .lineStyle(ChartMetrics.referenceStroke)
-                    .accessibilityHidden(true)
-            }
-            if let typicalEnd {
-                PointMark(x: .value("Elapsed", typicalEnd.share), y: .value("Typical", typicalEnd.median))
-                    .symbolSize(0)
-                    .annotation(position: .leading, spacing: 4) {
-                        Text("Typical \(typicalEnd.median.money.formattedCurrency(symbol: currencySymbol))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                    }
                     .accessibilityHidden(true)
             }
             ForEach(pace.line) { point in
@@ -245,17 +291,12 @@ struct PaceChart: View {
                 PointMark(x: .value("Elapsed", last.share), y: .value("Spent", last.amount))
                     .symbolSize(ChartMetrics.dotSize)
                     .foregroundStyle(Color.flowSpent)
-                    .annotation(position: last.share > 0.6 ? .topLeading : .topTrailing, spacing: 4) {
-                        Text("\(pace.spentSoFar.formattedCurrency(symbol: currencySymbol)) so far")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.primary)
-                            .fixedSize()
-                    }
                     .accessibilityLabel("Spent so far")
                     .accessibilityValue(pace.spentSoFar.formattedCurrency(symbol: currencySymbol))
             }
         }
         .chartXScale(domain: 0...1)
+        .chartYScale(domain: chartDomain(pace.band.map(\.upper) + pace.line.map(\.amount), headroom: 0.08))
         .chartXAxis {
             AxisMarks(values: ticks.map(\.share)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.chartGrid)
@@ -298,8 +339,7 @@ struct TrendBar: Identifiable {
 
 /// Columns per period with a typical band and dashed typical line behind
 /// them. Bars outside the band get an end label; the rest are read from the
-/// axis or by tapping. Tapping a column selects it; tapping it again calls
-/// `onOpen`.
+/// axis or by tapping, which reveals the figure. Tap it again to clear.
 struct TrendColumnsChart: View {
     let bars: [TrendBar]
     let typical: RobustStats.Typical?
@@ -307,7 +347,6 @@ struct TrendColumnsChart: View {
     let currencySymbol: String
     var title: String = "Trend"
     @Binding var selection: Date?
-    var onOpen: ((TrendBar) -> Void)? = nil
 
     var body: some View {
         Chart {
@@ -318,11 +357,6 @@ struct TrendColumnsChart: View {
                 RuleMark(y: .value("Typical", typical.median))
                     .foregroundStyle(Color.chartReference)
                     .lineStyle(ChartMetrics.referenceStroke)
-                    .annotation(position: .top, alignment: .leading, spacing: 2) {
-                        Text("Typical \(typical.median.money.formattedCurrency(symbol: currencySymbol))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
                     .accessibilityLabel("Typical")
                     .accessibilityValue(typical.median.money.formattedCurrency(symbol: currencySymbol))
             }
@@ -354,6 +388,8 @@ struct TrendColumnsChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 0.5))
                 .foregroundStyle(Color.chartGrid)
         }
+        .chartYScale(domain: chartDomain(bars.map(\.value) + bars.compactMap(\.lastYear)
+                                         + [typical?.upper ?? 0]))
         .chartXAxis {
             AxisMarks { _ in
                 AxisValueLabel(collisionResolution: .greedy).font(.caption)
@@ -369,24 +405,7 @@ struct TrendColumnsChart: View {
             }
         }
         .chartOverlay { proxy in
-            GeometryReader { geo in
-                Rectangle().fill(.clear).contentShape(Rectangle())
-                    .onTapGesture { location in
-                        guard let plot = proxy.plotFrame else { return }
-                        let x = location.x - geo[plot].origin.x
-                        guard let label: String = proxy.value(atX: x),
-                              let bar = bars.first(where: { $0.label == label }) else {
-                            selection = nil
-                            return
-                        }
-                        if selection == bar.start, let onOpen {
-                            onOpen(bar)
-                        } else {
-                            selection = bar.start
-                        }
-                        Haptics.selectionChanged()
-                    }
-            }
+            SelectionTapOverlay(proxy: proxy, labels: bars.map { ($0.label, $0.start) }, selection: $selection)
         }
         .accessibilityChartDescriptor(SeriesChartDescriptor(
             title: title, labels: bars.map(\.label), values: bars.map(\.value), currencySymbol: currencySymbol))
@@ -405,38 +424,141 @@ struct TrendColumnsChart: View {
     }
 }
 
-// MARK: - Strip Chart
+/// Tap a period to select it, the same one again (or empty space) to clear.
+struct SelectionTapOverlay: View {
+    let proxy: ChartProxy
+    let labels: [(label: String, start: Date)]
+    @Binding var selection: Date?
 
-/// Past periods as grey dots on a grey 25th–75th band, and this period as
-/// one dot in the flow's colour.
-struct MoverStripChart: View {
-    let baseline: [Double]
-    let typical: RobustStats.Typical
+    var body: some View {
+        GeometryReader { geo in
+            Rectangle().fill(.clear).contentShape(Rectangle())
+                .onTapGesture { location in
+                    guard let plot = proxy.plotFrame else { return }
+                    let x = location.x - geo[plot].origin.x
+                    let tapped: Date? = proxy.value(atX: x, as: String.self)
+                        .flatMap { label in labels.first { $0.label == label }?.start }
+                    selection = (tapped == selection) ? nil : tapped
+                    Haptics.selectionChanged()
+                }
+        }
+    }
+}
+
+// MARK: - Income and Spending
+
+/// One period's income and spending, side by side.
+struct IncomeSpendingPoint: Identifiable {
+    let label: String
+    let start: Date
+    let income: Double
+    let spent: Double
+    let isInProgress: Bool
+    var leftOver: Double { income - spent }
+    var id: Date { start }
+}
+
+/// Paired columns per period: income in green, spending in orange. Tapping
+/// a period reveals its figures under the chart.
+struct IncomeSpendingChart: View {
+    let points: [IncomeSpendingPoint]
+    let currencySymbol: String
+    @Binding var selection: Date?
+
+    var body: some View {
+        Chart {
+            ForEach(points) { point in
+                ForEach([("Income", point.income), ("Spent", point.spent)], id: \.0) { series, value in
+                    BarMark(x: .value("Period", point.label), y: .value("Amount", value),
+                            width: .fixed(points.count <= 6 ? 14 : 8))
+                        .position(by: .value("Flow", series), axis: .horizontal, span: .ratio(0.7))
+                        .foregroundStyle(by: .value("Flow", series))
+                        .cornerRadius(ChartMetrics.barCorner)
+                        .opacity(opacity(for: point))
+                        .accessibilityLabel("\(point.label)\(point.isInProgress ? ", so far" : ""), \(series)")
+                        .accessibilityValue(value.money.formattedCurrency(symbol: currencySymbol))
+                }
+            }
+        }
+        .chartForegroundStyleScale(["Income": Color.flowIncome, "Spent": Color.flowSpent])
+        .chartLegend(.hidden)
+        .chartYScale(domain: chartDomain(points.flatMap { [$0.income, $0.spent] }, headroom: 0.08))
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisValueLabel(collisionResolution: .greedy).font(.caption)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.chartGrid)
+                AxisValueLabel {
+                    if let amount = value.as(Double.self) { Text(compactMoney(amount, symbol: currencySymbol)) }
+                }
+                .font(.caption)
+            }
+        }
+        .chartOverlay { proxy in
+            SelectionTapOverlay(proxy: proxy, labels: points.map { ($0.label, $0.start) }, selection: $selection)
+        }
+        .accessibilityChartDescriptor(IncomeSpendingDescriptor(points: points, currencySymbol: currencySymbol))
+    }
+
+    private func opacity(for point: IncomeSpendingPoint) -> Double {
+        if let selection, selection != point.start { return 0.35 }
+        return point.isInProgress ? 0.55 : 1
+    }
+}
+
+/// Two series for Audio Graphs.
+struct IncomeSpendingDescriptor: AXChartDescriptorRepresentable {
+    let points: [IncomeSpendingPoint]
+    let currencySymbol: String
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let values = points.flatMap { [$0.income, $0.spent] }
+        let symbol = currencySymbol
+        let x = AXCategoricalDataAxisDescriptor(title: "Period", categoryOrder: points.map(\.label))
+        let y = AXNumericDataAxisDescriptor(title: "Amount", range: 0...max(values.max() ?? 1, 1),
+                                            gridlinePositions: []) {
+            symbol + $0.formatted(.number.precision(.fractionLength(0)))
+        }
+        let income = AXDataSeriesDescriptor(name: "Income", isContinuous: false,
+                                            dataPoints: points.map { AXDataPoint(x: $0.label, y: $0.income) })
+        let spent = AXDataSeriesDescriptor(name: "Spent", isContinuous: false,
+                                           dataPoints: points.map { AXDataPoint(x: $0.label, y: $0.spent) })
+        return AXChartDescriptor(title: "Income and spending", summary: nil, xAxis: x, yAxis: y,
+                                 additionalAxes: [], series: [income, spent])
+    }
+}
+
+// MARK: - Mover Bar
+
+/// This period as a bar, with a tick and the word "usual" where your usual
+/// amount sits, so the gap reads at a glance.
+struct MoverBar: View {
     let current: Double
+    let usual: Double
     let tint: Color
 
     var body: some View {
-        let high = max((baseline + [current, typical.upper]).max() ?? 1, 1) * 1.05
-        Chart {
-            RectangleMark(xStart: .value("Low", typical.lower), xEnd: .value("High", typical.upper),
-                          yStart: .value("Band", 0.25), yEnd: .value("Band", 0.75))
-                .foregroundStyle(Color.chartReference.opacity(0.15))
-            ForEach(Array(baseline.enumerated()), id: \.offset) { _, value in
-                PointMark(x: .value("Past", value), y: .value("Row", 0.5))
-                    .symbolSize(36)
-                    .foregroundStyle(Color.chartReference.opacity(0.6))
+        GeometryReader { geo in
+            let scale = max(current, usual, 1) * 1.08
+            let width = geo.size.width
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(Color.chartEmptyCell).frame(height: 8)
+                Capsule().fill(tint).frame(width: max(width * current / scale, 4), height: 8)
+                Rectangle()
+                    .fill(Color.primary)
+                    .frame(width: 2, height: 14)
+                    .offset(x: width * usual / scale - 1, y: -3)
+                Text("usual")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .offset(x: min(max(width * usual / scale - 14, 0), width - 32), y: 12)
             }
-            PointMark(x: .value("Now", current), y: .value("Row", 0.5))
-                .symbolSize(ChartMetrics.ringSize)
-                .foregroundStyle(Color(.secondarySystemGroupedBackground))
-            PointMark(x: .value("Now", current), y: .value("Row", 0.5))
-                .symbolSize(ChartMetrics.dotSize)
-                .foregroundStyle(tint)
         }
-        .chartXScale(domain: 0...high)
-        .chartYScale(domain: 0...1)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
+        .frame(height: 30)
         .accessibilityHidden(true)
     }
 }
@@ -468,13 +590,9 @@ struct SmallColumnChart: View {
                 RuleMark(y: .value("Median", median))
                     .foregroundStyle(Color.chartReference)
                     .lineStyle(ChartMetrics.referenceStroke)
-                    .annotation(position: .top, alignment: .leading, spacing: 2) {
-                        Text("Typical \(format(median))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
             }
         }
+        .chartYScale(domain: chartDomain(values.compactMap { $0 } + [median ?? 0], headroom: 0.08))
         .chartXAxis(.hidden)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 2)) { value in
@@ -488,10 +606,11 @@ struct SmallColumnChart: View {
     }
 }
 
-// MARK: - Heatmap
+// MARK: - Spending Calendar
 
-/// Each day of the period as one cell, coloured on the Spent ramp. Weeks
-/// run left to right, weekdays down the side.
+/// Each day of the period as a cell in an ordinary calendar (weekdays across
+/// the top), coloured on the Spent ramp. Cells stretch to the card, so a
+/// month fits a phone; tap a day with spending to see it.
 struct SpendingHeatmap: View {
     let interval: DateInterval
     let daily: [Date: Decimal]
@@ -513,64 +632,63 @@ struct SpendingHeatmap: View {
 
     private var maxAmount: Double { daily.values.map(\.double).max() ?? 0 }
 
+    /// The amount that gets the darkest shade: the 90th percentile of days
+    /// with spending, so one rent-sized day doesn't leave every other day
+    /// on the palest step. Days above it share the darkest shade.
+    private var scaleTop: Double {
+        let values = daily.values.map(\.double).filter { $0 > 0 }
+        guard values.count >= 5 else { return maxAmount }
+        return max(RobustStats.percentile(values, 0.9) ?? maxAmount, 1)
+    }
+
+    /// Blank cells before the first day, so it lands under its weekday.
+    private var leadingBlanks: Int {
+        guard let first = days.first else { return 0 }
+        return (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+    }
+
     var body: some View {
-        let days = days
-        let firstWeekday = calendar.firstWeekday
-        let weekStarts = Array(Set(days.map { calendar.dateInterval(of: .weekOfYear, for: $0)?.start ?? $0 })).sorted()
-        let symbols = calendar.shortWeekdaySymbols
-        let rows = (0..<7).map { (firstWeekday - 1 + $0) % 7 }
+        let symbols = calendar.veryShortWeekdaySymbols
+        let order = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 }
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 4) {
-                VStack(spacing: 4) {
-                    ForEach(rows, id: \.self) { weekday in
-                        Text(symbols[weekday])
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, height: 44, alignment: .leading)
-                    }
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(order, id: \.self) { weekday in
+                    Text(symbols[weekday])
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
-                ForEach(weekStarts, id: \.self) { weekStart in
-                    VStack(spacing: 4) {
-                        ForEach(rows, id: \.self) { weekday in
-                            cell(for: days.first {
-                                calendar.component(.weekday, from: $0) == weekday + 1 &&
-                                (calendar.dateInterval(of: .weekOfYear, for: $0)?.start ?? $0) == weekStart
-                            })
-                        }
-                    }
-                }
+                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit) }
+                ForEach(days, id: \.self) { day in cell(for: day) }
             }
             legend
         }
     }
 
-    @ViewBuilder
-    private func cell(for day: Date?) -> some View {
-        if let day {
-            let amount = daily[day] ?? 0
-            Button { onSelect(day) } label: {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(color(for: amount))
-                    .frame(width: 44, height: 44)
-                    .overlay {
-                        Text("\(calendar.component(.day, from: day))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(amount > 0 && step(for: amount) >= 3 ? Color.white : Color.primary)
-                    }
-            }
-            .buttonStyle(.plain)
-            .disabled(amount == 0)
-            .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-            .accessibilityValue(amount == 0 ? "No spending" : amount.formattedCurrency(symbol: currencySymbol))
-        } else {
-            Color.clear.frame(width: 44, height: 44)
+    private func cell(for day: Date) -> some View {
+        let amount = daily[day] ?? 0
+        return Button { onSelect(day) } label: {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(color(for: amount))
+                .aspectRatio(1, contentMode: .fit)
+                .frame(minHeight: 36)
+                .overlay {
+                    Text("\(calendar.component(.day, from: day))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(amount > 0 && step(for: amount) >= 3 ? Color.white : Color.primary)
+                }
         }
+        .buttonStyle(.plain)
+        .disabled(amount == 0)
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+        .accessibilityValue(amount == 0 ? "No spending" : amount.formattedCurrency(symbol: currencySymbol))
     }
 
     private func step(for amount: Decimal) -> Int {
-        guard maxAmount > 0 else { return 0 }
-        let ratio = amount.double / maxAmount
+        guard scaleTop > 0 else { return 0 }
+        let ratio = min(amount.double / scaleTop, 1)
         return min(Int(ratio * Double(Color.heatmapRamp.count - 1) + 0.5), Color.heatmapRamp.count - 1)
     }
 
@@ -586,11 +704,11 @@ struct SpendingHeatmap: View {
                     RoundedRectangle(cornerRadius: 2).fill(Color.heatmapRamp[index]).frame(width: 18, height: 10)
                 }
             }
-            Text(maxAmount.money.formattedCurrency(symbol: currencySymbol))
+            Text(scaleTop.money.formattedCurrency(symbol: currencySymbol) + (scaleTop < maxAmount ? " or more" : ""))
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Scale from no spending to \(maxAmount.money.formattedCurrency(symbol: currencySymbol)) a day")
+        .accessibilityLabel("Scale from no spending to \(scaleTop.money.formattedCurrency(symbol: currencySymbol))\(scaleTop < maxAmount ? " or more" : "") a day")
     }
 }

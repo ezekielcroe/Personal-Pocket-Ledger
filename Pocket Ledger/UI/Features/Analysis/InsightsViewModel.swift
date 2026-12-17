@@ -24,13 +24,9 @@ class InsightsViewModel: ObservableObject {
     // MARK: - Inputs (View State)
     @Published var timeRange: TimeRange = .thisMonth
     @Published var breakdownMode: BreakdownMode = .category
-    /// true = Spending, false = Income. Scopes the breakdown and the
-    /// trend's starting flow.
-    @Published var showsSpending: Bool = true {
-        didSet { if oldValue != showsSpending { trendFlow = showsSpending ? .spent : .income } }
-    }
-    /// What the Trend card draws. Changing it redraws only that card.
-    @Published var trendFlow: WaterfallKind = .spent
+    /// true = Spending, false = Income. The breakdown's own switch; item
+    /// detail opened from it follows the same view.
+    @Published var showsSpending: Bool = true
     @Published var selectedAnchorDate = Date()
 
     /// Signed offset from the current period. 0 = now, -1 = previous, -2 = two periods back, etc.
@@ -107,15 +103,6 @@ class InsightsViewModel: ObservableObject {
 
     func returnToCurrentPeriod() {
         periodOffset = 0
-    }
-
-    /// Moves the page to the trend period starting at `start`.
-    func show(periodStarting start: Date) {
-        guard supportsNavigation else { return }
-        for back in 0..<48 where interval(offset: periodOffset - back).start == start {
-            periodOffset -= back
-            return
-        }
     }
 
     // MARK: - Calculation

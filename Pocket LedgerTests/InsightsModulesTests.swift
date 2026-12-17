@@ -184,8 +184,38 @@ final class InsightsModulesTests: XCTestCase {
         let food = try XCTUnwrap(result.rows.first { $0.name == "Food" })
         XCTAssertEqual(food.count, 9)
         XCTAssertEqual(food.typicalCount, 3)
-        XCTAssertEqual(MoversRanker.headline(for: food, isInProgress: false),
-                       "Food is 200% above usual, mostly from more visits.")
+        XCTAssertEqual(MoversRanker.driver(for: food), .moreVisits)
+    }
+
+    private func mover(count: Int?, typicalCount: Double?, average: Double?, typicalAverage: Double?,
+                       isNew: Bool = false) -> MoverRow {
+        MoverRow(item: .category(food), name: "Food", emoji: "", current: 100, baseline: [50, 50, 50],
+                 typical: RobustStats.typical([50, 50, 50])!, z: isNew ? nil : 3,
+                 count: count, typicalCount: typicalCount, average: average, typicalAverage: typicalAverage)
+    }
+
+    func testDriverNamesWhicheverMovedMore() {
+        // Same visits, ticket doubled.
+        XCTAssertEqual(MoversRanker.driver(for: mover(count: 5, typicalCount: 5, average: 20, typicalAverage: 10)),
+                       .biggerPurchases)
+        // Half the visits, slightly bigger ticket.
+        XCTAssertEqual(MoversRanker.driver(for: mover(count: 2, typicalCount: 4, average: 12, typicalAverage: 10)),
+                       .fewerVisits)
+        XCTAssertEqual(MoversRanker.driver(for: mover(count: 6, typicalCount: 6, average: 5, typicalAverage: 10)),
+                       .smallerPurchases)
+        // No visit figures, or a new item: nothing to say.
+        XCTAssertNil(MoversRanker.driver(for: mover(count: nil, typicalCount: nil, average: nil, typicalAverage: nil)))
+        XCTAssertNil(MoversRanker.driver(for: mover(count: 5, typicalCount: 2, average: 20, typicalAverage: 10, isNew: true)))
+    }
+
+    // MARK: Card visibility
+
+    func testHiddenCardsRoundTripAndIgnoreUnknownNames() {
+        let stored = InsightCard.store([.bills, .pace])
+        XCTAssertEqual(stored, "pace,bills", "Stored in page order")
+        XCTAssertEqual(InsightCard.hidden(from: stored), [.pace, .bills])
+        XCTAssertEqual(InsightCard.hidden(from: "pace,someFutureCard,,calendar"), [.pace, .calendar])
+        XCTAssertEqual(InsightCard.hidden(from: ""), [])
     }
 
     func testMoversNeedThreePeriodsWithData() {

@@ -47,24 +47,52 @@ extension InsightsView {
         }
     }
 
-    /// The Spent or Income colour, matching the control row's view.
+    /// The Spent or Income colour, matching the card's own switch.
     var breakdownTint: Color {
         viewModel.showsSpending ? .flowSpent : .flowIncome
     }
 
+    /// A card title word that opens a menu: tinted, with the menu chevron.
+    func headerMenuLabel(_ text: String) -> some View {
+        HStack(spacing: 4) {
+            Text(text)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption.weight(.semibold))
+        }
+        .font(.headline)
+        .fixedSize()
+        .frame(minHeight: 44)
+    }
+
     var breakdownCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(viewModel.showsSpending ? "Spending by" : "Income by")
-                    .font(.headline)
-                Picker("Breakdown", selection: $viewModel.breakdownMode) {
-                    ForEach(availableBreakdownModes, id: \.self) { mode in
-                        Text(mode.rawValue).tag(mode)
+            HStack(spacing: 0) {
+                Menu {
+                    Picker("Flow", selection: $viewModel.showsSpending) {
+                        Text("Spending").tag(true)
+                        Text("Income").tag(false)
                     }
+                } label: {
+                    headerMenuLabel(viewModel.showsSpending ? "Spending" : "Income")
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                Spacer()
+                .accessibilityLabel("Show")
+                .accessibilityValue(viewModel.showsSpending ? "Spending" : "Income")
+                Text(" by")
+                    .font(.headline)
+                    .fixedSize()
+                Text(" ").font(.headline)
+                Menu {
+                    Picker("Breakdown", selection: $viewModel.breakdownMode) {
+                        ForEach(availableBreakdownModes, id: \.self) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                } label: {
+                    headerMenuLabel(viewModel.breakdownMode.rawValue)
+                }
+                .accessibilityLabel("Group by")
+                .accessibilityValue(viewModel.breakdownMode.rawValue)
+                Spacer(minLength: 0)
             }
 
             if breakdownSearchable {
