@@ -8,8 +8,11 @@
 
 import SwiftUI
 
+/// Name, account and reminder of a template. A template always has an
+/// account its type allows; it's what places it in the Add tab.
 struct EditTemplateView: View {
     @EnvironmentObject var transactionStore: TransactionStore
+    @EnvironmentObject var accountStore: AccountStore
     @Environment(\.dismiss) var dismiss
     
     @State var template: TransactionTemplate
@@ -43,11 +46,32 @@ struct EditTemplateView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text("Template Details")) {
+                Section {
                     LabeledContent("Name") {
                         TextField("e.g. Salary", text: $template.name)
                             .multilineTextAlignment(.trailing)
                     }
+                    LabeledContent("Type", value: template.type.rawValue.capitalized)
+                    Picker(template.type == .inflow ? "Into" : "From", selection: $template.accountID) {
+                        if !hasUsableAccount {
+                            Text("Choose").tag(UUID?.none)
+                        }
+                        ForEach(sourceAccounts) { account in
+                            Text(account.name).tag(Optional(account.id))
+                        }
+                    }
+                    if template.type == .transfer {
+                        Picker("To", selection: $template.transferTargetAccountID) {
+                            Text("Ask Each Time").tag(UUID?.none)
+                            ForEach(transferTargets) { account in
+                                Text(account.name).tag(Optional(account.id))
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Template Details")
+                } footer: {
+                    Text("The template appears under this account in the Add tab. To change the type, save a new template from the form.")
                 }
 
                 Section(header: Text("Reminder")) {
@@ -93,13 +117,42 @@ struct EditTemplateView: View {
                 }
             }
             .formToolbar(title: "Edit Template",
-                         canSave: !template.name.trimmedName.isEmpty,
+                         canSave: saveBlockedReason == nil,
                          onSave: { save() },
                          onCancel: { dismiss() },
-                         disabledReason: "Enter a template name")
+                         disabledReason: saveBlockedReason)
+            // An archived or no-longer-allowed account shows as "Choose".
+            .onAppear {
+                if !hasUsableAccount { template.accountID = nil }
+                if let target = template.transferTargetAccountID,
+                   !transferTargets.contains(where: { $0.id == target }) {
+                    template.transferTargetAccountID = nil
+                }
+            }
+            .onChange(of: template.accountID) { _, newID in
+                if template.transferTargetAccountID == newID { template.transferTargetAccountID = nil }
+            }
         }
     }
     
+    private var sourceAccounts: [Account] {
+        EntryChoices.sourceAccounts(for: template.type, in: accountStore.accounts)
+    }
+
+    private var transferTargets: [Account] {
+        accountStore.accounts.filter { !$0.isArchived && $0.id != template.accountID }
+    }
+
+    private var hasUsableAccount: Bool {
+        EntryChoices.hasUsableAccount(template, accounts: accountStore.accounts)
+    }
+
+    private var saveBlockedReason: String? {
+        if template.name.trimmedName.isEmpty { return "Enter a template name" }
+        if !hasUsableAccount { return "Choose an account" }
+        return nil
+    }
+
     private var reminderNote: String {
         var note = "Pocket Ledger will send a notification: 'Time to record: \(template.name)'"
         if frequency == .monthly && dayOfMonth > 28 {

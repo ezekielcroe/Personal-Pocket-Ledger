@@ -35,8 +35,8 @@ struct GettingStartedView: View {
             Section(header: Text("3. Record a Transaction")) {
                 GuideDetailRow(
                     icon: "plus.circle.fill", color: .accentColor,
-                    title: "Tap Add Transaction",
-                    description: "Pick Inflow, Outflow or Transfer, type the amount, then choose the account and category. Your last-used account is already selected."
+                    title: "Open the Add Tab",
+                    description: "Pick Inflow, Outflow or Transfer, then tap the account. The form opens with both set: type the amount and choose a category."
                 )
                 GuideDetailRow(
                     icon: "checkmark.circle.fill", color: .accentColor,
@@ -49,7 +49,7 @@ struct GettingStartedView: View {
                 GuideDetailRow(
                     icon: "bell.fill", color: .accentColor,
                     title: "Templates for Repeats",
-                    description: "Rent, salary and subscriptions can be templates, with an optional reminder."
+                    description: "Rent, salary and subscriptions can be templates, with an optional reminder. Each one sits under its account in the Add tab."
                 )
                 GuideDetailRow(
                     icon: "checkmark.seal.fill", color: .accentColor,

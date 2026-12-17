@@ -12,6 +12,11 @@ import UIKit
 /// account and date; category chips; then the detail fields switched on in
 /// Settings (Who, Place, Tags, Note). Rarely used options live in the "…"
 /// menu. Typing never adds rows: suggestions sit in the keyboard bar.
+///
+/// Opened from the Add tab, type and account are already chosen ("settled"):
+/// the type switch goes and the account is a fixed label beside the date.
+/// Edits, duplicates, Move to a Goal and templates whose account no longer
+/// fits use the full form.
 struct AddTransactionView: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @EnvironmentObject var accountStore: AccountStore
@@ -33,6 +38,9 @@ struct AddTransactionView: View {
     /// "Move to a Goal" from Insights: a transfer with the amount filled in
     /// and the To picker open, offering only Goal accounts.
     let movesToGoal: Bool
+    /// Opened with type and account already chosen (the Add tab, or a
+    /// template). See `isSettled`.
+    let opensSettled: Bool
 
     @State var linkedTransaction: Transaction?
 
@@ -91,13 +99,16 @@ struct AddTransactionView: View {
          template: TransactionTemplate? = nil,
          editingTransaction: Transaction? = nil,
          duplicatingTransaction: Transaction? = nil,
-         goalTransferAmount: Decimal? = nil) {
+         goalTransferAmount: Decimal? = nil,
+         accountID: UUID? = nil) {
 
         self.initialType = initialType
         self.template = template
         self.editingTransaction = editingTransaction
         self.duplicatingTransaction = duplicatingTransaction
         self.movesToGoal = goalTransferAmount != nil
+        self.opensSettled = editingTransaction == nil && duplicatingTransaction == nil
+            && goalTransferAmount == nil && (accountID != nil || template?.accountID != nil)
 
         // 1. Determine Initial Type
         var startType: TransactionType = .outflow
@@ -140,7 +151,15 @@ struct AddTransactionView: View {
         } else if let goalTransferAmount {
             _amountString = State(initialValue: Self.plainAmount(goalTransferAmount))
         }
+        if let accountID, editingTransaction == nil, duplicatingTransaction == nil {
+            _accountID = State(initialValue: accountID)
+        }
     }
+
+    /// Type and account were chosen before the form opened, and the
+    /// account still fits. A template whose account was archived or changed
+    /// type loses it on appear, and the form falls back to its full layout.
+    var isSettled: Bool { opensSettled && accountID != nil }
 
     // MARK: - Body
 

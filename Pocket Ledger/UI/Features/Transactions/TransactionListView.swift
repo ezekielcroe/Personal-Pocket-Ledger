@@ -7,8 +7,8 @@ struct TransactionListView: View {
     @AppStorage("currencySymbol") private var currencySymbol: String = "$"
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
-    // Binding from ContentView for Shortcut support
-    @Binding var globalAddTransactionTrigger: Bool
+    /// Switches to the Add tab, where new transactions start.
+    var onAdd: () -> Void = {}
     
     // MARK: - State
     @State private var transactionToEdit: Transaction?
@@ -30,6 +30,10 @@ struct TransactionListView: View {
     // MARK: - Temporal Grouping State
     /// The grouped, filtered list on screen; rebuilt off the main thread.
     @State private var displayedGroups: [TimeGroup] = []
+    /// A small summary per section, built with the groups.
+    @State private var groupSummaries: [TimeGroupID: GroupSummary] = [:]
+    /// The highlight on a just-added row only fades while this tab shows.
+    @State private var isVisible = false
     @State private var collapsedGroups: Set<TimeGroupID> = []
     
     // MARK: - Archive State
@@ -125,14 +129,11 @@ struct TransactionListView: View {
                     multiSelectActionBar
                 } else if isSearchActive {
                     searchBar
-                } else if !isEditMode {
-                    addTransactionBar
                 }
             }
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
             // Sheets
-            .sheet(isPresented: $globalAddTransactionTrigger) {
-                AddTransactionView()
-            }
             .sheet(item: $transactionToEdit) { transaction in
                 AddTransactionView(editingTransaction: transaction)
             }
@@ -155,12 +156,13 @@ struct TransactionListView: View {
             .task(id: showArchivedTransactions) {
                 await updateSearchResults()
             }
-            // A newly recorded transaction is highlighted once the add form
-            // has closed, then fades. With Reduce Motion it simply goes.
+            // A newly recorded transaction is highlighted the next time this
+            // tab shows (or once a duplicate's form closes), then fades. With
+            // Reduce Motion it simply goes.
             .task(id: JustAddedKey(ids: transactionStore.justAddedIDs,
-                                   isFormOpen: globalAddTransactionTrigger || transactionToDuplicate != nil)) {
-                guard !transactionStore.justAddedIDs.isEmpty,
-                      !globalAddTransactionTrigger, transactionToDuplicate == nil else { return }
+                                   isFormOpen: transactionToDuplicate != nil, isVisible: isVisible)) {
+                guard isVisible, !transactionStore.justAddedIDs.isEmpty,
+                      transactionToDuplicate == nil else { return }
                 try? await Task.sleep(for: .seconds(1.5))
                 guard !Task.isCancelled else { return }
                 withMotion(Motion.exit) { transactionStore.justAddedIDs.removeAll() }
@@ -253,7 +255,7 @@ struct TransactionListView: View {
         } description: {
             Text("Record what comes in and goes out, and your balances and Insights stay true to your bank.")
         } actions: {
-            Button("Add Transaction") { globalAddTransactionTrigger = true }
+            Button("Add Transaction") { onAdd() }
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -282,7 +284,7 @@ struct TransactionListView: View {
             Text("Older transactions are archived to keep this list quick.")
         } actions: {
             Button("Show Archived") { showArchivedTransactions = true }
-            Button("Add Transaction") { globalAddTransactionTrigger = true }
+            Button("Add Transaction") { onAdd() }
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -314,13 +316,25 @@ struct TransactionListView: View {
                 }
             },
             label: {
-                sectionHeader(for: group)
+                sectionHeader(for: group, isExpanded: !isCollapsed)
             }
         )
     }
     
     @ViewBuilder
-    private func sectionHeader(for group: TimeGroup) -> some View {
+    private func sectionHeader(for group: TimeGroup, isExpanded: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitleRow(for: group)
+            // The summary belongs to the heading, not the list: it sits under
+            // the title in small text, and folds away with the section.
+            if isExpanded, let summary = groupSummaries[group.id], showsSummary(summary, for: group) {
+                GroupSummaryRow(summary: summary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sectionTitleRow(for group: TimeGroup) -> some View {
         HStack {
             HStack(spacing: 6) {
                 if group.period == .archived {
@@ -481,20 +495,16 @@ struct TransactionListView: View {
         }
     }
     
-    // MARK: - Add Bar
+    // MARK: - Section Summaries
 
-    /// "Add transaction" in a bar at the bottom: within reach of a thumb,
-    /// and the list ends above it instead of scrolling underneath.
-    private var addTransactionBar: some View {
-        BottomActionBar {
-            Button { globalAddTransactionTrigger = true } label: {
-                Label("Add Transaction", systemImage: "plus")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-        }
+    /// Not while searching or selecting (the sections are then partial or
+    /// busy), and not for a day with a single entry, where the row below
+    /// already says it all. Whole months always get one.
+    private func showsSummary(_ summary: GroupSummary, for group: TimeGroup) -> Bool {
+        guard !isEditMode, !(isSearchActive && !searchText.isEmpty), summary.count > 0 else { return false }
+        return summary.count >= 2 || summary.comparison != nil
     }
-    
+
     // MARK: - Async Search & Grouping Logic
     
     /// Filters and groups the transactions off the main thread.
@@ -504,10 +514,17 @@ struct TransactionListView: View {
         let accounts = accountStore.accounts
         let query = isSearchActive ? searchText : ""
         let showsArchived = showArchivedTransactions
+        let accountTypes = Dictionary(accounts.map { ($0.id, $0.accountType) }, uniquingKeysWith: { a, _ in a })
+        let plugIDs = transactionStore.systemCategoryIDs(for: .reconciliationAdjustment)
         
-        let newGroups = await Task.detached(priority: .userInitiated) {
-            TransactionGrouper.groups(for: transactions, categories: categories, accounts: accounts,
-                                      searchText: query, showsArchived: showsArchived)
+        let (newGroups, newSummaries) = await Task.detached(priority: .userInitiated) {
+            let groups = TransactionGrouper.groups(for: transactions, categories: categories, accounts: accounts,
+                                                   searchText: query, showsArchived: showsArchived)
+            let summaries = query.isEmpty
+                ? GroupSummaryBuilder.summaries(for: groups, allTransactions: transactions,
+                                                accountTypes: accountTypes, plugCategoryIDs: plugIDs)
+                : [:]
+            return (groups, summaries)
         }.value
         
         // A newer search (or data change) has started; don't overwrite its result.
@@ -515,6 +532,7 @@ struct TransactionListView: View {
         
         withMotion {
             self.displayedGroups = newGroups
+            self.groupSummaries = newSummaries
         }
     }
     
@@ -574,9 +592,10 @@ extension TransactionListView {
     typealias TimeGroupID = TransactionGrouper.GroupID
 }
 
-/// Restarts the highlight timer when new transactions arrive or the add
-/// form opens or closes.
+/// Restarts the highlight timer when new transactions arrive, the
+/// duplicate form opens or closes, or the tab comes into view.
 private struct JustAddedKey: Equatable {
     let ids: Set<UUID>
     let isFormOpen: Bool
+    let isVisible: Bool
 }

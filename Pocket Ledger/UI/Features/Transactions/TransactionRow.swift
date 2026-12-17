@@ -1,6 +1,10 @@
 import SwiftUI
 
-/// Transaction row: emoji | Who (or the Note), then account and Place | amount
+/// Transaction row, up to three lines beside the category emoji:
+/// 1. Who, else the Note, else the category; the amount on the right.
+/// 2. Category (when line 1 isn't already it) and account.
+/// 3. Place, the Note (when line 1 is Who), tags, and the one-off flag.
+/// Line 3 appears only when there's something to put on it.
 struct TransactionRow: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @EnvironmentObject var accountStore: AccountStore
@@ -9,47 +13,29 @@ struct TransactionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // VISUAL: Category Emoji (larger, prominent)
             Text(categoryEmoji)
                 .font(.title2)
                 .frame(width: 40, height: 40)
                 .background(Color(.secondarySystemBackground))
                 .clipShape(Circle())
-            
-            VStack(alignment: .leading, spacing: 4) {
-                // Primary: Who, else the Note, else the account or category.
-                if !transaction.who.isEmpty {
-                    Text(DetailFields.text(of: transaction.who))
-                        .font(.body)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else if !transaction.remark.isEmpty {
-                    RemarkText.styled(transaction.remark)
-                        .font(.body)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else if let accName = accountName {
-                    Text(accName)
-                        .font(.body)
-                        .foregroundColor(.primary)
-                } else {
-                    Text(categoryName)
-                        .font(.body)
-                        .foregroundColor(.primary)
-                }
-                
-                // Secondary: Account Type Icon + Account Name + Link Indicator
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                primaryLine
+                    .font(.body)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
                 HStack(spacing: 4) {
-                    if let account = account {
+                    if showsCategoryOnSecondLine {
+                        Text(categoryName)
+                        Text("·")
+                    }
+                    if let account {
                         AccountTypeIcon(type: account.accountType, size: 14)
                         Text(account.name)
                     }
-                    if !transaction.place.isEmpty {
-                        Text("· \(transaction.place)")
-                    }
-                    
                     if transaction.linkedTransactionID != nil {
                         Image(systemName: "link")
                             .font(.caption)
@@ -59,8 +45,15 @@ struct TransactionRow: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .lineLimit(1)
+
+                if hasThirdLine {
+                    thirdLine
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
             }
-            
+
             Spacer()
             
             // Direction arrow, sign and colour all say in or out, so the
@@ -101,11 +94,65 @@ struct TransactionRow: View {
         category?.emoji ?? "📝"
     }
     
-    private var accountName: String? {
-        account?.name
-    }
-    
     private var direction: MoneyDirection { MoneyDirection(transaction) }
+
+    // MARK: - Lines
+
+    @ViewBuilder
+    private var primaryLine: some View {
+        if !transaction.who.isEmpty {
+            Text(DetailFields.text(of: transaction.who))
+        } else if !transaction.remark.isEmpty {
+            RemarkText.styled(transaction.remark)
+        } else {
+            Text(categoryName)
+        }
+    }
+
+    /// The category goes on line 2 unless line 1 is already showing it.
+    private var showsCategoryOnSecondLine: Bool {
+        !transaction.who.isEmpty || !transaction.remark.isEmpty
+    }
+
+    /// The Note, when line 1 shows Who instead.
+    private var secondaryNote: String? {
+        guard !transaction.who.isEmpty, !transaction.remark.isEmpty else { return nil }
+        return transaction.remark
+    }
+
+    private var hasThirdLine: Bool {
+        !transaction.place.isEmpty || secondaryNote != nil || !transaction.tags.isEmpty || transaction.isOutlier
+    }
+
+    /// A small icon tight against its text (a Label leaves a wide gap at
+    /// caption size).
+    private func iconAndText(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol)
+                .font(.caption2)
+                .accessibilityHidden(true)
+            Text(text)
+        }
+    }
+
+    private var thirdLine: some View {
+        HStack(spacing: 6) {
+            if transaction.isOutlier {
+                iconAndText("flag", "One-off")
+            }
+            if !transaction.place.isEmpty {
+                iconAndText("mappin", transaction.place)
+                    .accessibilityLabel("Place: \(transaction.place)")
+            }
+            if let note = secondaryNote {
+                Text(note)
+            }
+            if !transaction.tags.isEmpty {
+                Text(transaction.tags.map { "#\($0)" }.joined(separator: " "))
+                    .accessibilityLabel("Tags: \(transaction.tags.joined(separator: ", "))")
+            }
+        }
+    }
 }
 
 // MARK: - Money Direction

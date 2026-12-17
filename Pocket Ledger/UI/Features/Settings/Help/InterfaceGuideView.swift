@@ -46,7 +46,7 @@ struct InterfaceGuideView: View {
             }
 
             Section(header: Text("Swipe a Transaction"),
-                    footer: Text("On accounts, templates and categories, swipe right to edit and left to archive or delete.")) {
+                    footer: Text("On accounts, templates and categories, swipe right to edit and left to archive or delete. Each section of the Transactions tab starts with what came in and went out, and for yesterday and whole months, how that compares with usual.")) {
                 SwipeGuideRow(direction: "Right →", color: .gray, action: "Duplicate", icon: "plus.square.on.square")
                 SwipeGuideRow(direction: "← Left", color: .problem, action: "Delete", icon: "trash.fill")
             }

@@ -13,35 +13,16 @@ extension AddTransactionView {
     // MARK: - Account Filtering
 
     /// Accounts available for selection as transaction source.
+    /// The rules live in `EntryChoices`, shared with the Add tab.
     var accountsForSourceSelection: [Account] {
-        let activeAccounts = accountStore.accounts.filter { !$0.isArchived }
-
-        switch type {
-        case .inflow:
-            // Money can flow INTO any account
-            return activeAccounts
-
-        case .outflow:
-            // STRICT LOCK:
-            // 1. Cannot spend directly from Debt (existing rule)
-            // 2. Cannot spend directly from Goal (new rule)
-            return activeAccounts.filter {
-                $0.accountType != .debt &&
-                $0.accountType != .goal
-            }
-
-        case .transfer:
-            // EMERGENCY ACCESS:
-            // Allow transfers FROM Goal accounts to other accounts.
-            // Still prevent transfers FROM pure Debt accounts (like mortgages).
-            return activeAccounts.filter { $0.accountType != .debt }
-        }
+        EntryChoices.sourceAccounts(for: type, in: accountStore.accounts)
     }
 
     // MARK: - Helpers
 
     var navTitle: String {
         if let _ = editingTransaction { return "Edit Transaction" }
+        if isSettled { return "New \(type.rawValue.capitalized)" }
         return type == .transfer ? "New Transfer" : "New Transaction"
     }
 

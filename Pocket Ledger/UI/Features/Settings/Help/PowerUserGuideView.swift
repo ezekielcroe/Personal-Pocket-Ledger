@@ -15,7 +15,7 @@ struct PowerUserGuideView: View {
             Section(header: Text("Repeat Transactions")) {
                 GuideDetailRow(icon: "doc.on.doc.fill", color: .accentColor,
                                title: "Templates",
-                               description: "A pre-filled form for rent, salary or a subscription. Add a daily, weekly or monthly reminder, and tapping it opens the form ready to save.")
+                               description: "A pre-filled form for rent, salary or a subscription, listed under its account in the Add tab. Save one from the form's … menu. Swipe right on it to edit or add a reminder, left to delete; More → Templates lists them all.")
                 GuideDetailRow(icon: "plus.square.on.square", color: .accentColor,
                                title: "Duplicate",
                                description: "Swipe right on any transaction for a copy dated today. Quicker than a template for a one-time repeat.")
@@ -23,7 +23,7 @@ struct PowerUserGuideView: View {
 
             Section(header: Text("Keyboard Shortcuts")) {
                 HotkeyDisplayRow(keys: ["⌘", "1–5"], action: "Switch tabs")
-                HotkeyDisplayRow(keys: ["⌘", "T"], action: "Add Transaction")
+                HotkeyDisplayRow(keys: ["⌘", "T"], action: "Open the Add tab")
                 HotkeyDisplayRow(keys: ["⌘", "A"], action: "Add Account (on the Accounts tab)")
                 HotkeyDisplayRow(keys: ["⌘", "G"], action: "Add Group")
             }

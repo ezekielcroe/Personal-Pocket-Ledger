@@ -48,6 +48,9 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsPage.categories) {
                         Label("Categories", systemImage: "folder")
                     }
+                    NavigationLink(value: SettingsPage.templates) {
+                        Label("Templates", systemImage: "doc.on.doc")
+                    }
                     NavigationLink(value: SettingsPage.transactionDetails) {
                         Label("Transaction Details", systemImage: "list.bullet.rectangle")
                     }
@@ -80,7 +83,7 @@ struct SettingsView: View {
                                     Picker(selection: $defaultTab, label: Label("Default Tab", systemImage: "square.grid.2x2")) {
                                         Text("Accounts").tag(0)
                                         Text("Transact").tag(1)
-                                        Text("Templates").tag(2)
+                                        Text("Add").tag(2)
                                         Text("Insights").tag(3)
                                         Text("More").tag(4)
                                     }
@@ -210,6 +213,7 @@ struct SettingsView: View {
         case .books:      ManageBooksView()
         case .categories: ManageCategoriesView()
         case .buckets:    ManageBucketsView()
+        case .templates:  ManageTemplatesView()
         case .transactionDetails: TransactionDetailsSettingsView()
         case .iCloudSync: CloudSyncSettingsView()
         case .export:     ExportView()
@@ -272,5 +276,5 @@ struct SettingsView: View {
 
 /// Pages reachable from the More tab.
 enum SettingsPage: Hashable {
-    case books, categories, transactionDetails, buckets, iCloudSync, export, backups, userGuide
+    case books, categories, templates, transactionDetails, buckets, iCloudSync, export, backups, userGuide
 }

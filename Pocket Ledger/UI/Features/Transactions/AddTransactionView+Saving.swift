@@ -76,6 +76,7 @@ extension AddTransactionView {
     }
 
     func saveTemplate() {
+        guard let accountID else { return }
         let typed = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = typed.isEmpty ? suggestedTemplateName : typed
 

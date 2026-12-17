@@ -16,7 +16,7 @@ extension AddTransactionView {
     var headerSection: some View {
         Section {
             VStack(spacing: 12) {
-                if editingTransaction == nil {
+                if editingTransaction == nil && !isSettled {
                     Picker("Type", selection: $type) {
                         ForEach(TransactionType.allCases) { t in
                             Text(t.rawValue.capitalized).tag(t)
@@ -68,9 +68,13 @@ extension AddTransactionView {
             }
 
             HStack(spacing: 12) {
-                accountButton(label: type == .transfer ? "From" : "Account",
-                              value: accountName(for: accountID)) {
-                    showAccountPicker = true
+                if isSettled {
+                    settledAccountLabel
+                } else {
+                    accountButton(label: type == .transfer ? "From" : "Account",
+                                  value: accountName(for: accountID)) {
+                        showAccountPicker = true
+                    }
                 }
                 Divider()
                 dateMenu
@@ -82,6 +86,27 @@ extension AddTransactionView {
                 }
             }
         }
+    }
+
+    /// The account chosen in the Add tab, shown but not changeable here:
+    /// to use another, close the form and pick it there.
+    var settledAccountLabel: some View {
+        let account = accountStore.accounts.first { $0.id == accountID }
+        return HStack(spacing: 10) {
+            if let account {
+                AccountTypeIcon(type: account.accountType, size: 24)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(type == .inflow ? "Into" : "From")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text(account?.name ?? "")
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 
     func accountButton(label: String, value: String?, action: @escaping () -> Void) -> some View {
@@ -276,12 +301,15 @@ extension AddTransactionView {
                 Label("Flag as One-off", systemImage: "flag")
             }
             if editingTransaction == nil {
+                // A template always starts from an account.
                 Button {
                     templateName = suggestedTemplateName
                     isShowingTemplateSheet = true
                 } label: {
-                    Label("Save as Template", systemImage: "square.and.arrow.down")
+                    Label(accountID == nil ? "Save as Template (choose an account first)" : "Save as Template",
+                          systemImage: "square.and.arrow.down")
                 }
+                .disabled(accountID == nil)
             }
             Button {
                 showFieldSettings = true
