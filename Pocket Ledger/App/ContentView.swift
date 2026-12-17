@@ -9,7 +9,6 @@ struct ContentView: View {
     @Binding var selectedTab: Int
     @Binding var showAddAccount: Bool
     @Binding var showAddGroup: Bool
-    @Binding var showAddTransaction: Bool
     
     // Deep Link State (Internal)
     @State private var pendingTemplate: TransactionTemplate?
@@ -28,16 +27,15 @@ struct ContentView: View {
             .tag(0)
             
             // Tab 2: Transactions
-            TransactionListView(
-                globalAddTransactionTrigger: $showAddTransaction
-            )
+            TransactionListView(onAdd: { selectedTab = 2 })
             .stacksWhenNarrow()
             .tabItem { Label("Transact", systemImage: "arrow.left.arrow.right") }
             .tag(1)
             
-            // Tab 3: Templates
-            TemplatesView()
-                .tabItem { Label("Templates", systemImage: "doc.on.doc.fill") }
+            // Tab 3: Add — every new transaction starts here, from an
+            // account (and optionally one of its templates).
+            AddTab(showAddAccount: $showAddAccount)
+                .tabItem { Label("Add", systemImage: "plus.circle.fill") }
                 .tag(2)
             
             // Tab 4: Insights

@@ -12,76 +12,37 @@ import SwiftUI
 struct ReconciliationGuideView: View {
     var body: some View {
         List {
-            Section {
-                Text("Since Pocket Ledger is offline-first, it relies on you to tell the truth. Reconciliation is the act of verifying that the app's truth matches reality — your actual bank balance.")
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                    .padding(.vertical, 4)
-            }
-            
             Section(header: Text("How Fresh Each Balance Is")) {
-                HStack(spacing: 12) {
-                    Image(systemName: ReconciliationFreshness.fresh.symbol)
-                        .foregroundStyle(ReconciliationFreshness.fresh.color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ReconciliationFreshness.fresh.shortLabel).font(.subheadline).fontWeight(.semibold)
-                        Text("Checked against your bank in the last 7 days. Trusted.")
-                            .font(.subheadline).foregroundColor(.secondary)
-                    }
-                }
-                HStack(spacing: 12) {
-                    Image(systemName: ReconciliationFreshness.stale.symbol)
-                        .foregroundStyle(ReconciliationFreshness.stale.color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ReconciliationFreshness.stale.shortLabel).font(.subheadline).fontWeight(.semibold)
-                        Text("Checked within 30 days. Getting stale.")
-                            .font(.subheadline).foregroundColor(.secondary)
-                    }
-                }
-                HStack(spacing: 12) {
-                    Image(systemName: ReconciliationFreshness.overdue.symbol)
-                        .foregroundStyle(ReconciliationFreshness.overdue.color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ReconciliationFreshness.overdue.shortLabel).font(.subheadline).fontWeight(.semibold)
-                        Text("More than 30 days since the last check. Needs attention.")
-                            .font(.subheadline).foregroundColor(.secondary)
-                    }
-                }
+                freshnessRow(.fresh, "Checked in the last 7 days.")
+                freshnessRow(.stale, "Checked within 30 days.")
+                freshnessRow(.overdue, "Not checked for over 30 days.")
             }
-            
-            Section(header: Text("How to Reconcile")) {
+
+            Section(header: Text("How to Reconcile"),
+                    footer: Text("A plug is a small Reconciliation Adjustment transaction. Insights leaves plugs out, unless you file one under your own category.")) {
                 GuideDetailRow(icon: "1.circle.fill", color: .accentColor,
-                               title: "Open Your Bank App",
-                               description: "Find the current balance for the account you want to verify.")
+                               title: "Open Reconcile",
+                               description: "At the bottom of the Accounts tab. The most overdue accounts come first.")
                 GuideDetailRow(icon: "2.circle.fill", color: .accentColor,
-                               title: "Open Reconcile in Pocket Ledger",
-                               description: "Tap Reconcile at the bottom of the Accounts tab. Every account is listed, most overdue first — fill in the ones you're checking.")
+                               title: "Enter Your Bank's Balance",
+                               description: "If it matches, the account is marked Checked.")
                 GuideDetailRow(icon: "3.circle.fill", color: .accentColor,
-                               title: "Enter the Real Balance",
-                               description: "Type in what your bank shows. The app compares it to its own records.")
-                GuideDetailRow(icon: "checkmark.circle.fill", color: .accentColor,
-                               title: "Confirm",
-                               description: "If they match, the account is marked Checked. If they don't, Pocket Ledger calculates the difference and offers to plug the gap automatically.")
-            }
-            
-            Section(header: Text("The Reconcile Feature")) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("If your app shows $500 but your bank shows $498.50, don't spend an hour hunting for the $1.50 discrepancy.")
-                        .font(.body)
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "wrench.and.screwdriver.fill").foregroundStyle(.tint)
-                        Text("The Reconcile tool will calculate the $1.50 difference and automatically add a small 'Reconciliation Adjustment' transaction to close the gap. Insights leaves these adjustments out, so a plug never shows up as income or spending. If you file a plug under one of your own categories instead, it counts like any other transaction.")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    Text("Perfection is the enemy of consistency.")
-                        .font(.subheadline)
-                        .italic()
-                        .foregroundColor(.secondary)
-                }
-                .padding(.vertical, 4)
+                               title: "Plug Any Gap",
+                               description: "If it's $1.50 off, don't hunt for it. Tap Plug the Gap to record the difference.")
             }
         }
         .navigationTitle("Reconciliation")
+    }
+
+    private func freshnessRow(_ freshness: ReconciliationFreshness, _ description: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: freshness.symbol)
+                .foregroundStyle(freshness.color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(freshness.shortLabel).font(.subheadline).fontWeight(.semibold)
+                Text(description).font(.subheadline).foregroundColor(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

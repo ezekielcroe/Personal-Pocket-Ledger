@@ -14,13 +14,16 @@ class TransactionStore: ObservableObject {
     @Published var transactions: [Transaction] = [] {
         // Any change to history invalidates the remark index used for
         // autocomplete and "Last time"; it's rebuilt lazily on next use.
-        didSet { remarkIndexCache = nil }
+        didSet { remarkIndexCache = nil; detailIndexCache = nil }
     }
     
     /// Cache for `remarkIndex` (see EntrySuggestions.swift).
     var remarkIndexCache: RemarkIndex?
+    /// Cache for `detailIndex` (see DetailSuggestions.swift).
+    var detailIndexCache: DetailValueIndex?
     @Published var categories: [Category] = [] {
-        didSet { remarkIndexCache = nil } // system-category IDs may change
+        // System-category IDs may change.
+        didSet { remarkIndexCache = nil; detailIndexCache = nil }
     }
     @Published var templates: [TransactionTemplate] = []
     /// Transactions recorded moments ago, so the list can point them out
@@ -28,6 +31,9 @@ class TransactionStore: ObservableObject {
     @Published var justAddedIDs: Set<UUID> = []
     @Published var insightPresets: [InsightPreset] = []
     @Published var remarkBuckets: [RemarkBucket] = []
+    /// Who/Place/Tags records whose transaction hasn't arrived (see
+    /// BookSnapshot.orphanDetails). Kept and written back untouched.
+    var orphanDetails: [TransactionDetails] = []
     
     /// Set by AccountStore during book switches. Used to derive the correct save filename.
     @Published var activeBook: BookMetadata?
@@ -56,6 +62,7 @@ class TransactionStore: ObservableObject {
             self.templates      = data.templates
             self.insightPresets = data.insightPresets
             self.remarkBuckets  = data.remarkBuckets
+            self.orphanDetails  = data.orphanDetails
             
             // One-time migration: fold tag names from pre-remark data
             // into transaction and template remarks.
@@ -76,6 +83,7 @@ class TransactionStore: ObservableObject {
             self.templates      = []
             self.insightPresets = []
             self.remarkBuckets  = []
+            self.orphanDetails  = []
         }
         
         // Recompute balances once after all data is loaded for this book.
@@ -121,7 +129,8 @@ class TransactionStore: ObservableObject {
                              categories: categories,
                              templates: templates,
                              insightPresets: insightPresets,
-                             remarkBuckets: remarkBuckets)
+                             remarkBuckets: remarkBuckets,
+                             orphanDetails: orphanDetails)
     }
     
     private static func write(_ data: SavedTransactionData, bookID: UUID) async {
@@ -153,7 +162,10 @@ class TransactionStore: ObservableObject {
                         amount: Decimal,
                         date: Date,
                         isOutlier: Bool = false,
-                        remark: String = "") {
+                        remark: String = "",
+                        who: [String] = [],
+                        place: String = "",
+                        tags: [String] = []) {
         let transaction = Transaction(id: id,
                                       linkedTransactionID: linkedTransactionID,
                                       type: type,
@@ -162,7 +174,10 @@ class TransactionStore: ObservableObject {
                                       amount: amount,
                                       date: date,
                                       isOutlier: isOutlier,
-                                      remark: remark)
+                                      remark: remark,
+                                      who: who,
+                                      place: place,
+                                      tags: tags)
         transactions.append(transaction)
         justAddedIDs.insert(transaction.id)
         accountStore?.recomputeBalances(using: transactions)
@@ -182,6 +197,9 @@ class TransactionStore: ObservableObject {
                 partner.date      = transaction.date
                 partner.isOutlier = transaction.isOutlier
                 partner.remark    = transaction.remark
+                partner.who       = transaction.who
+                partner.place     = transaction.place
+                partner.tags      = transaction.tags
                 transactions[linkedIndex] = partner
             }
             
@@ -196,16 +214,19 @@ class TransactionStore: ObservableObject {
     /// transactions: an outflow from `fromAccountID` and an inflow into
     /// `toAccountID`, both in the Transfer system category.
     func addTransfer(from fromAccountID: UUID, to toAccountID: UUID, amount: Decimal, date: Date,
-                     isOutlier: Bool = false, remark: String = "") {
+                     isOutlier: Bool = false, remark: String = "",
+                     who: [String] = [], place: String = "", tags: [String] = []) {
         let outID = UUID.v7(), inID = UUID.v7()
         let outCategory = systemCategoryID(for: .transfer, type: .outflow)
         let inCategory = systemCategoryID(for: .transfer, type: .inflow)
         transactions.append(Transaction(id: outID, linkedTransactionID: inID, type: .outflow,
                                         accountID: fromAccountID, categoryID: outCategory, amount: amount,
-                                        date: date, isOutlier: isOutlier, remark: remark))
+                                        date: date, isOutlier: isOutlier, remark: remark,
+                                        who: who, place: place, tags: tags))
         transactions.append(Transaction(id: inID, linkedTransactionID: outID, type: .inflow,
                                         accountID: toAccountID, categoryID: inCategory, amount: amount,
-                                        date: date, isOutlier: isOutlier, remark: remark))
+                                        date: date, isOutlier: isOutlier, remark: remark,
+                                        who: who, place: place, tags: tags))
         justAddedIDs.formUnion([outID, inID])
         accountStore?.recomputeBalances(using: transactions)
         save()
@@ -214,7 +235,8 @@ class TransactionStore: ObservableObject {
     /// Updates both legs of a transfer. `leg` may be either one; the
     /// outflow leg is always the From side.
     func updateTransfer(_ leg: Transaction, from fromAccountID: UUID, to toAccountID: UUID,
-                        amount: Decimal, date: Date, isOutlier: Bool, remark: String) {
+                        amount: Decimal, date: Date, isOutlier: Bool, remark: String,
+                        who: [String] = [], place: String = "", tags: [String] = []) {
         let ids = [leg.id, leg.linkedTransactionID].compactMap { $0 }
         for index in transactions.indices where ids.contains(transactions[index].id) {
             transactions[index].accountID = transactions[index].type == .outflow ? fromAccountID : toAccountID
@@ -222,6 +244,9 @@ class TransactionStore: ObservableObject {
             transactions[index].date = date
             transactions[index].isOutlier = isOutlier
             transactions[index].remark = remark
+            transactions[index].who = who
+            transactions[index].place = place
+            transactions[index].tags = tags
         }
         accountStore?.recomputeBalances(using: transactions)
         save()
@@ -365,14 +390,20 @@ class TransactionStore: ObservableObject {
                          categoryID: UUID? = nil,
                          isOutlier: Bool = false,
                          transferTargetAccountID: UUID? = nil,
-                         remark: String = "") {
+                         remark: String = "",
+                         who: [String] = [],
+                         place: String = "",
+                         tags: [String] = []) {
             let template = TransactionTemplate(name: name.trimmedName,
                                                type: type,
                                                accountID: accountID,
                                                categoryID: categoryID,
                                                isOutlier: isOutlier,
                                                transferTargetAccountID: transferTargetAccountID,
-                                               remark: remark)
+                                               remark: remark,
+                                               who: who,
+                                               place: place,
+                                               tags: tags)
             templates.append(template)
             save()
             updateReminders()

@@ -223,7 +223,7 @@ struct AccountsListView: View {
                         Button { globalAddAccountTrigger = true } label: { Label("New Account", systemImage: "plus") }
                         Button { globalAddGroupTrigger = true } label: { Label("New Account Group", systemImage: "folder.badge.plus") }
                     } label: {
-                        Label("Add", systemImage: "plus")
+                        Label("New Account", systemImage: "plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)

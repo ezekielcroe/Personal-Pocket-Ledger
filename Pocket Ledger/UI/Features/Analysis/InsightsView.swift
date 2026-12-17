@@ -2,10 +2,15 @@
 //  InsightsView.swift
 //  Pocket Ledger
 //
-//  "Behavioural, not analytical": the page answers "am I on track?" before
-//  anything else — where the period's money went across the Four Pillars,
-//  compared like-for-like with the previous period, and how far the numbers
-//  can be trusted. Every figure opens to the transactions behind it.
+//  Pattern 9, Analytics / Reporting (Analytical). The page reads as a
+//  story: this period's result (Where It Went), whether you're on track
+//  (Pace), what stood out (What Changed), then history and detail.
+//
+//  Controls that change which data is shown (period, filters, saved views)
+//  sit in the control row and toolbar and scope every card. Controls that
+//  change one card (the breakdown's Spending/Income and dimension) sit in
+//  that card. People choose which cards appear in Edit Cards; the order
+//  stays fixed.
 //
 
 import SwiftUI
@@ -18,6 +23,16 @@ struct InsightsView: View {
     @State var showingFilterSheet = false
     @State var showingPresetPicker = false
     @State var showingReconcile = false
+    @State var showingCardsSheet = false
+    @AppStorage(InsightCard.hiddenKey) var hiddenCardsStored = ""
+    /// "Move to a Goal": the amount the transfer form opens with.
+    @State var goalTransfer: GoalTransfer?
+    /// The item a waterfall column opens, and the day a calendar tap opens.
+    @State var openedItem: OpenedItem?
+    @State var openedDay: Date?
+    /// The trend period tapped to reveal its figures.
+    @State var trendSelection: Date?
+    @State var breakdownSearch = ""
     @AppStorage("currencySymbol") var currencySymbol: String = "$"
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.scenePhase) var scenePhase
@@ -25,14 +40,26 @@ struct InsightsView: View {
 
     var result: InsightsResult { viewModel.result }
 
+    func shows(_ card: InsightCard) -> Bool {
+        !InsightCard.hidden(from: hiddenCardsStored).contains(card)
+    }
+
+    struct GoalTransfer: Identifiable {
+        let id = UUID()
+        let amount: Decimal
+    }
+
+    /// An item detail screen opened from a chart (rows use NavigationLink).
+    struct OpenedItem: Hashable {
+        let key: InsightItemKey
+        let title: String
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    VStack(spacing: 4) {
-                        pickerSection
-                        periodNavigator
-                    }
+                    controlRow
 
                     if isFilterActive {
                         activeViewBanner
@@ -42,31 +69,18 @@ struct InsightsView: View {
                         trustCard
                     }
 
-                    if horizontalSizeClass == .regular {
-                        // Wide screens (iPad, an unfolded iPhone Duo): the
-                        // summary and trend sit beside the breakdown instead
-                        // of stretching across the whole width.
-                        HStack(alignment: .top, spacing: 16) {
-                            VStack(spacing: 16) {
-                                flowsCard
-                                trendSection
-                            }
-                            .frame(maxWidth: .infinity)
-                            VStack(spacing: 16) {
-                                breakdownSection
-                                remarkLookupSection
-                            }
-                            .frame(maxWidth: .infinity)
+                    Group {
+                        if horizontalSizeClass == .regular {
+                            regularLayout
+                        } else {
+                            compactLayout
                         }
-                    } else {
-                        flowsCard
-
-                        trendSection
-
-                        breakdownSection
-
-                        remarkLookupSection
                     }
+                    // Cards keep their last render while a recalculation
+                    // runs; they dim only if it takes noticeably long.
+                    .opacity(viewModel.isStale ? 0.6 : 1)
+
+                    editCardsFooter
                 }
                 .padding(.bottom, 32)
             }
@@ -74,6 +88,15 @@ struct InsightsView: View {
             .navigationTitle("Insights")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { filterMenu }
+            }
+            .navigationDestination(item: $openedItem) { item in
+                InsightItemDetailView(key: item.key, title: item.title, insights: viewModel)
+            }
+            .navigationDestination(item: $openedDay) { day in
+                InsightDrillDownView(
+                    title: day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                    subtitle: "Spending",
+                    transactions: result.detail.spending.filter { Calendar.current.isDate($0.date, inSameDayAs: day) })
             }
             .onAppear {
                 if !availableBreakdownModes.contains(viewModel.breakdownMode) {
@@ -83,10 +106,11 @@ struct InsightsView: View {
             }
             .onChange(of: viewModel.timeRange) { _, _ in
                 viewModel.periodOffset = 0   // Reset to current period on range change
+                trendSelection = nil
                 recalculate()
             }
-            .onChange(of: viewModel.periodOffset)        { _, _ in recalculate() }
-            .onChange(of: viewModel.breakdownMode)       { _, _ in recalculate() }
+            .onChange(of: viewModel.periodOffset)        { _, _ in trendSelection = nil; recalculate() }
+            .onChange(of: viewModel.breakdownMode)       { _, _ in breakdownSearch = ""; recalculate() }
             .onChange(of: viewModel.showsSpending)       { _, _ in recalculate() }
             .onChange(of: viewModel.filters)             { _, _ in recalculate() }
             .onChange(of: transactionStore.transactions) { _, _ in recalculate() }
@@ -99,7 +123,6 @@ struct InsightsView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { recalculate() }
             }
-            .onChange(of: viewModel.lookupTerm)          { _, _ in viewModel.refreshLookup() }
             .sheet(isPresented: $showingFilterSheet) {
                 FilterSheet(
                     filters: $viewModel.filters,
@@ -125,20 +148,89 @@ struct InsightsView: View {
                         }
                 }
             }
+            .sheet(isPresented: $showingCardsSheet) {
+                InsightCardsSheet()
+            }
+            .sheet(item: $goalTransfer) { transfer in
+                AddTransactionView(goalTransferAmount: transfer.amount)
+            }
         }
     }
 
-    // MARK: - Header
+    // MARK: - Layouts
 
-    var pickerSection: some View {
-        Picker("Range", selection: $viewModel.timeRange) {
-            ForEach(TimeRange.allCases, id: \.self) { range in
-                Text(range.rawValue).tag(range)
+    /// Phone: one column, in story order.
+    @ViewBuilder
+    var compactLayout: some View {
+        if shows(.whereItWent) { whereItWentCard }
+        if shows(.pace), result.pace != nil { paceCard }
+        if shows(.whatChanged) { whatChangedCard }
+        if shows(.trend) { trendCard }
+        if shows(.calendar) { heatmapCard }
+        if shows(.breakdown) { breakdownCard }
+        if shows(.bills) { billsCard }
+    }
+
+    /// iPad and an unfolded Duo: this period (result, pace, what changed)
+    /// beside its history (trend, calendar); breakdown and bills below.
+    var regularLayout: some View {
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(spacing: 16) {
+                    if shows(.whereItWent) { whereItWentCard }
+                    if shows(.pace), result.pace != nil { paceCard }
+                    if shows(.whatChanged) { whatChangedCard }
+                }
+                .frame(maxWidth: .infinity)
+                VStack(spacing: 16) {
+                    if shows(.trend) { trendCard }
+                    if shows(.calendar) { heatmapCard }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            HStack(alignment: .top, spacing: 0) {
+                if shows(.breakdown) { breakdownCard.frame(maxWidth: .infinity) }
+                if shows(.bills) { billsCard.frame(maxWidth: .infinity) }
             }
         }
-        .pickerStyle(.segmented)
+    }
+
+    /// Under the last card, or alone when every card is hidden.
+    var editCardsFooter: some View {
+        let allHidden = InsightCard.hidden(from: hiddenCardsStored).count == InsightCard.allCases.count
+        return VStack(spacing: 8) {
+            if allHidden {
+                Text("All cards are hidden.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            Button {
+                showingCardsSheet = true
+            } label: {
+                Label("Edit Cards", systemImage: "slider.horizontal.3")
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(.top, allHidden ? 24 : 0)
+    }
+
+    // MARK: - Control Row
+
+    /// Period and its navigator. Filters and saved views sit in the
+    /// toolbar. Any change here updates every card.
+    var controlRow: some View {
+        VStack(spacing: 4) {
+            Picker("Range", selection: $viewModel.timeRange) {
+                ForEach(TimeRange.allCases, id: \.self) { range in
+                    Text(range.rawValue).tag(range)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 8)
+
+            periodNavigator
+        }
         .padding(.horizontal)
-        .padding(.top, 8)
     }
 
     /// The current period with back/forward chevrons. Tap the label to jump
@@ -188,6 +280,7 @@ struct InsightsView: View {
                     .font(.subheadline)
                     .fontWeight(.medium)
                     .foregroundColor(.secondary)
+                    .frame(minHeight: 44)
                     .animation(nil, value: viewModel.timeRange)
             }
         }
@@ -204,6 +297,10 @@ struct InsightsView: View {
             }
             Button { showingPresetPicker = true } label: {
                 Label("Saved Views", systemImage: "bookmark")
+            }
+            Divider()
+            Button { showingCardsSheet = true } label: {
+                Label("Edit Cards", systemImage: "slider.horizontal.3")
             }
         } label: {
             Image(systemName: isFilterActive

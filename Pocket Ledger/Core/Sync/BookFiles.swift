@@ -18,6 +18,9 @@ nonisolated struct BookSnapshot: Sendable, Equatable {
     var templates: [TransactionTemplate] = []
     var insightPresets: [InsightPreset] = []
     var remarkBuckets: [RemarkBucket] = []
+    /// Details records whose transaction isn't here (yet): a sync can deliver
+    /// a details record a page ahead of its transaction.
+    var orphanDetails: [TransactionDetails] = []
 
     var accountData: SavedAccountData {
         SavedAccountData(accounts: accounts, accountGroups: accountGroups)
@@ -28,7 +31,8 @@ nonisolated struct BookSnapshot: Sendable, Equatable {
                              categories: categories,
                              templates: templates,
                              insightPresets: insightPresets,
-                             remarkBuckets: remarkBuckets)
+                             remarkBuckets: remarkBuckets,
+                             orphanDetails: orphanDetails)
     }
 
     /// The book in the format used by JSON backups.
@@ -39,7 +43,8 @@ nonisolated struct BookSnapshot: Sendable, Equatable {
                   transactions: transactions,
                   templates: templates,
                   insightPresets: insightPresets,
-                  remarkBuckets: remarkBuckets)
+                  remarkBuckets: remarkBuckets,
+                  orphanDetails: orphanDetails)
     }
 
     init(book: BookMetadata) {
@@ -57,6 +62,7 @@ nonisolated struct BookSnapshot: Sendable, Equatable {
         templates = data.templates
         insightPresets = data.insightPresets
         remarkBuckets = data.remarkBuckets
+        orphanDetails = data.orphanDetails
         _ = LegacyTagMigration.fold(data.legacyTags, transactions: &transactions, templates: &templates)
     }
 
@@ -110,6 +116,7 @@ nonisolated enum BookFiles {
             snapshot.templates = data.templates
             snapshot.insightPresets = data.insightPresets
             snapshot.remarkBuckets = data.remarkBuckets
+            snapshot.orphanDetails = data.orphanDetails
         }
         return snapshot
     }

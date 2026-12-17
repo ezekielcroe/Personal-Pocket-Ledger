@@ -22,17 +22,13 @@ struct InsightDrillDownView: View {
     var totalOverride: Decimal? = nil
     var emoji: String = ""
     var footnote: String? = nil
-    /// For buckets: terms whose trend is fetched from the Insights page.
-    var trendTerms: [String]? = nil
-    var insights: InsightsViewModel? = nil
     /// Optional link to the full account or group screen.
     var account: Account? = nil
     var group: AccountGroup? = nil
-    /// For "Unmatched": suggest words and #tags from these remarks that
+    /// For "Unmatched": suggest words and tags from these transactions that
     /// could be added to a bucket.
     var suggestsBucketTerms: Bool = false
 
-    @State private var trend: [TrendPoint] = []
     /// Terms added from this screen, with the bucket they went to.
     @State private var addedTerms: [String: String] = [:]
 
@@ -67,23 +63,15 @@ struct InsightDrillDownView: View {
             }
             .listRowBackground(Color.clear)
 
-            if trendTerms != nil {
-                Section(header: Text("Trend")) {
-                    RemarkTrendChart(points: trend, currencySymbol: currencySymbol)
-                        .frame(height: 120)
-                        .padding(.vertical, 4)
-                }
-            }
-
             if suggestsBucketTerms, !termCandidates.isEmpty {
                 Section {
                     ForEach(termCandidates, id: \.term) { candidate in
                         termCandidateRow(candidate)
                     }
                 } header: {
-                    Text("Common in these remarks")
+                    Text("Common in These Transactions")
                 } footer: {
-                    Text("Add a word or #tag to a bucket to catch these from now on — and in all your history. The figures update when you go back.")
+                    Text("Add a word or tag to a bucket to catch these from now on, and in all your history. The figures update when you go back.")
                 }
             }
 
@@ -113,11 +101,6 @@ struct InsightDrillDownView: View {
                 }
             }
         }
-        .task {
-            if let trendTerms, let insights {
-                trend = await insights.remarkStats(terms: trendTerms).trend
-            }
-        }
     }
 
     // MARK: - Bucket Term Suggestions
@@ -138,9 +121,9 @@ struct InsightDrillDownView: View {
     private var termCandidates: [TermCandidate] {
         var stats: [String: (count: Int, total: Decimal)] = [:]
         for tx in transactions {
-            let tokens = RemarkMatcher.tokens(of: tx.remark)
+            let tokens = RemarkMatcher.tokens(of: tx)
             var terms = Set(tokens.tags.map { "#" + $0 })
-            let tagBodies = tokens.tags
+            let tagBodies = Set(tokens.tags.flatMap { $0.split(separator: " ").map(String.init) })
             for word in tokens.words where word.count >= 3
                 && !Self.stopWords.contains(word)
                 && !tagBodies.contains(word)

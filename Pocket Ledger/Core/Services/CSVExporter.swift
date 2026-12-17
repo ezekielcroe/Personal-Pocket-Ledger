@@ -3,7 +3,7 @@
 //  Pocket Ledger
 //
 //  Builds a spreadsheet-friendly CSV of transactions. Fields are quoted per
-//  RFC 4180, so remarks with commas, quotes or line breaks survive intact.
+//  RFC 4180, so notes with commas, quotes or line breaks survive intact.
 //
 
 import Foundation
@@ -25,7 +25,7 @@ nonisolated struct CSVExporter {
 
     static let header = [
         "Date", "Type", "Account", "Account Type", "Category", "Category Type",
-        "Remark", "Amount", "Signed Amount", "Transfer Account", "One-off", "ID"
+        "Who", "Place", "Tags", "Note", "Amount", "Signed Amount", "Transfer Account", "One-off", "ID"
     ]
 
     /// Transactions the options select, oldest first.
@@ -65,6 +65,9 @@ nonisolated struct CSVExporter {
                 account?.accountType.rawValue ?? "",
                 category?.name ?? "Unknown",
                 category?.type.rawValue.capitalized ?? "",
+                DetailFields.text(of: tx.who),
+                tx.place,
+                DetailFields.text(of: tx.tags),
                 tx.remark,
                 Self.amountString(tx.amount),
                 Self.amountString(signed),

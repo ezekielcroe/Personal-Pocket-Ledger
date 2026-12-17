@@ -536,6 +536,7 @@ extension AccountStore {
         snapshot.templates = transactionStore.templates
         snapshot.insightPresets = transactionStore.insightPresets
         snapshot.remarkBuckets = transactionStore.remarkBuckets
+        snapshot.orphanDetails = transactionStore.orphanDetails
         return snapshot
     }
 
@@ -547,6 +548,7 @@ extension AccountStore {
         if transactionStore.categories != snapshot.categories { transactionStore.categories = snapshot.categories }
         if transactionStore.insightPresets != snapshot.insightPresets { transactionStore.insightPresets = snapshot.insightPresets }
         if transactionStore.remarkBuckets != snapshot.remarkBuckets { transactionStore.remarkBuckets = snapshot.remarkBuckets }
+        if transactionStore.orphanDetails != snapshot.orphanDetails { transactionStore.orphanDetails = snapshot.orphanDetails }
         if transactionStore.templates != snapshot.templates {
             transactionStore.templates = snapshot.templates
             NotificationManager.shared.updateReminders(for: snapshot.templates, bookID: snapshot.book.id)

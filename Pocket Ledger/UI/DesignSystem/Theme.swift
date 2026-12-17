@@ -36,15 +36,41 @@ extension Color {
 
     // MARK: Insights flows (marks: bars, dots, chart columns)
 
-    /// The four places money goes, in the order they sit in the bar. Each
-    /// neighbour pair is distinct for colour-blind readers; labels and
-    /// amounts always sit beside them.
+    /// The waterfall's marks, in column order: Income, Spent, Saved, Debt
+    /// Paid, Left Over. Adjacent pairs sit at ΔE 6–8 for colour-blind
+    /// readers, which is allowed only with a second cue: every column has
+    /// its name on the axis and its amount as a label, with gaps between.
+    /// Run the dataviz palette validator before changing any of these.
     static let flowSpent = Color(light: 0xEB6834, dark: 0xD95926)
     static let flowSaved = Color(light: 0x2A78D6, dark: 0x3987E5)
+    /// 2.69:1 against white, so it always carries a visible label.
     static let flowDebtPaid = Color(light: 0xE87BA4, dark: 0xD55181)
-    static let flowLeftOver = Color(light: 0x2E7D4F, dark: 0x5BBF7E)
-    /// Income as a chart mark: the same green as money in.
-    static let flowIncome = Color.moneyIn
+    /// Income as a chart mark. Lighter than Pocket Green (ΔE about 11
+    /// light, 9 dark), so a chart never looks tappable; text about money in
+    /// keeps `moneyIn`.
+    static let flowIncome = Color(light: 0x40A060, dark: 0x55B26F)
+    /// Left Over shares the Income green: it's money you kept.
+    static let flowLeftOver = flowIncome
+
+    /// The spending heatmap, light to dark in light mode and dark to bright
+    /// in dark mode. Lightness changes evenly at each step (OKLab L 0.94 →
+    /// 0.54 light, 0.29 → 0.75 dark). Days with no spending use
+    /// `chartEmptyCell` instead of the first step.
+    static let heatmapRamp: [Color] = [
+        Color(light: 0xFCE4D8, dark: 0x3D251B),
+        Color(light: 0xF7BFA3, dark: 0x6E3622),
+        Color(light: 0xF1956C, dark: 0xA2471F),
+        Color(light: 0xE46A36, dark: 0xD95926),
+        Color(light: 0xB5481B, dark: 0xF59062),
+    ]
+
+    // MARK: Chart furniture
+
+    /// Gridlines: a solid hairline one step off the card surface.
+    static let chartGrid = Color(.separator)
+    /// Reference lines (Typical, median) and past values on strip charts.
+    static let chartReference = Color.secondary
+    static let chartEmptyCell = Color(.tertiarySystemFill)
 
     /// A colour with its own light and dark values.
     init(light: UInt32, dark: UInt32) {

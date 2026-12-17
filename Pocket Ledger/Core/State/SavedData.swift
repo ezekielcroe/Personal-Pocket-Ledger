@@ -144,9 +144,14 @@ nonisolated struct SavedAccountData: Codable, Sendable {
     let accountGroups: [AccountGroup]
 }
 
-/// What a transactions_<book>.json file holds.
+/// What a transactions_<book>.json file holds. Who, Place and Tags are
+/// written as a `transactionDetails` array beside `transactions` and
+/// joined back on read (see TransactionDetails.swift).
 nonisolated struct SavedTransactionData: Codable, Sendable {
+    /// With details joined.
     let transactions: [Transaction]
+    /// Details records whose transaction isn't in this file.
+    let orphanDetails: [TransactionDetails]
     let categories: [Category]
     let templates: [TransactionTemplate]
     let insightPresets: [InsightPreset]
@@ -161,8 +166,10 @@ nonisolated struct SavedTransactionData: Codable, Sendable {
          templates: [TransactionTemplate],
          insightPresets: [InsightPreset],
          remarkBuckets: [RemarkBucket] = [],
+         orphanDetails: [TransactionDetails] = [],
          legacyTags: [LegacyTag] = []) {
         self.transactions = transactions
+        self.orphanDetails = orphanDetails
         self.categories = categories
         self.templates = templates
         self.insightPresets = insightPresets
@@ -171,13 +178,16 @@ nonisolated struct SavedTransactionData: Codable, Sendable {
     }
     
     enum CodingKeys: String, CodingKey {
-        case transactions, categories, templates, insightPresets, remarkBuckets
+        case transactions, transactionDetails, categories, templates, insightPresets, remarkBuckets
         case legacyTags = "tags"
     }
     
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        transactions   = try container.decode([Transaction].self, forKey: .transactions)
+        var transactions = try container.decode([Transaction].self, forKey: .transactions)
+        let details = try container.decodeIfPresent([TransactionDetails].self, forKey: .transactionDetails) ?? []
+        orphanDetails  = TransactionDetailsJoin.join(details, into: &transactions)
+        self.transactions = transactions
         categories     = try container.decodeIfPresent([Category].self, forKey: .categories) ?? []
         templates      = try container.decodeIfPresent([TransactionTemplate].self, forKey: .templates) ?? []
         insightPresets = try container.decodeIfPresent([InsightPreset].self, forKey: .insightPresets) ?? []
@@ -188,6 +198,8 @@ nonisolated struct SavedTransactionData: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(transactions, forKey: .transactions)
+        try container.encode(TransactionDetailsJoin.split(transactions, orphans: orphanDetails),
+                             forKey: .transactionDetails)
         try container.encode(categories, forKey: .categories)
         try container.encode(templates, forKey: .templates)
         try container.encode(insightPresets, forKey: .insightPresets)
@@ -201,10 +213,13 @@ nonisolated struct SavedData: Codable, Sendable {
     var accounts: [Account]
     var accountGroups: [AccountGroup]
     var categories: [Category]
+    /// With details joined.
     var transactions: [Transaction]
     var templates: [TransactionTemplate]
     var insightPresets: [InsightPreset]
     var remarkBuckets: [RemarkBucket] = []
+    /// Details records whose transaction isn't in this backup.
+    var orphanDetails: [TransactionDetails] = []
     
     /// Tags read from backups made before the tag system was removed.
     /// Decoded for migration on import, never written back.
@@ -217,8 +232,10 @@ nonisolated struct SavedData: Codable, Sendable {
          templates: [TransactionTemplate],
          insightPresets: [InsightPreset],
          remarkBuckets: [RemarkBucket] = [],
+         orphanDetails: [TransactionDetails] = [],
          legacyTags: [LegacyTag] = []) {
         self.accounts = accounts
+        self.orphanDetails = orphanDetails
         self.accountGroups = accountGroups
         self.categories = categories
         self.transactions = transactions
@@ -229,7 +246,7 @@ nonisolated struct SavedData: Codable, Sendable {
     }
     
     enum CodingKeys: String, CodingKey {
-        case accounts, accountGroups, categories, transactions
+        case accounts, accountGroups, categories, transactions, transactionDetails
         case templates, insightPresets, remarkBuckets
         case legacyTags = "tags"
     }
@@ -239,7 +256,10 @@ nonisolated struct SavedData: Codable, Sendable {
         accounts       = try container.decode([Account].self, forKey: .accounts)
         accountGroups  = try container.decodeIfPresent([AccountGroup].self, forKey: .accountGroups) ?? []
         categories     = try container.decodeIfPresent([Category].self, forKey: .categories) ?? []
-        transactions   = try container.decodeIfPresent([Transaction].self, forKey: .transactions) ?? []
+        var transactions = try container.decodeIfPresent([Transaction].self, forKey: .transactions) ?? []
+        let details = try container.decodeIfPresent([TransactionDetails].self, forKey: .transactionDetails) ?? []
+        orphanDetails  = TransactionDetailsJoin.join(details, into: &transactions)
+        self.transactions = transactions
         templates      = try container.decodeIfPresent([TransactionTemplate].self, forKey: .templates) ?? []
         insightPresets = try container.decodeIfPresent([InsightPreset].self, forKey: .insightPresets) ?? []
         remarkBuckets  = try container.decodeIfPresent([RemarkBucket].self, forKey: .remarkBuckets) ?? []
@@ -252,6 +272,8 @@ nonisolated struct SavedData: Codable, Sendable {
         try container.encode(accountGroups, forKey: .accountGroups)
         try container.encode(categories, forKey: .categories)
         try container.encode(transactions, forKey: .transactions)
+        try container.encode(TransactionDetailsJoin.split(transactions, orphans: orphanDetails),
+                             forKey: .transactionDetails)
         try container.encode(templates, forKey: .templates)
         try container.encode(insightPresets, forKey: .insightPresets)
         try container.encode(remarkBuckets, forKey: .remarkBuckets)

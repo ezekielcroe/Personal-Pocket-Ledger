@@ -4,7 +4,8 @@
 //
 //  Owns the Insights page state. Builds a snapshot (InsightsInput) on the
 //  main actor, hands it to InsightsEngine on a background task, and
-//  publishes the result. A newer calculation always replaces an older one.
+//  publishes the result. A newer calculation always replaces an older one,
+//  and the cards keep showing the last result while the next one runs.
 //
 
 import Foundation
@@ -16,17 +17,17 @@ class InsightsViewModel: ObservableObject {
 
     // MARK: - Outputs
     @Published private(set) var result: InsightsResult = .empty
-    @Published private(set) var isLoading: Bool = false
-    /// Remark Lookup results for `lookupTerm`; nil when the term is empty.
-    @Published private(set) var lookup: RemarkTermStats?
+    /// True when a recalculation has run long enough to be noticed; the
+    /// cards dim instead of the page showing a spinner.
+    @Published private(set) var isStale: Bool = false
 
     // MARK: - Inputs (View State)
     @Published var timeRange: TimeRange = .thisMonth
     @Published var breakdownMode: BreakdownMode = .category
-    /// true = Spending, false = Income. Drives the trend, breakdown and lookup.
+    /// true = Spending, false = Income. The breakdown's own switch; item
+    /// detail opened from it follows the same view.
     @Published var showsSpending: Bool = true
     @Published var selectedAnchorDate = Date()
-    @Published var lookupTerm: String = ""
 
     /// Signed offset from the current period. 0 = now, -1 = previous, -2 = two periods back, etc.
     @Published var periodOffset: Int = 0
@@ -35,14 +36,14 @@ class InsightsViewModel: ObservableObject {
     @Published var filters = InsightFilters()
     @Published var selectedPresetID: UUID? = nil
 
-    /// The snapshot behind `result`, reused for lookups and drill-downs so
-    /// they use exactly the same period and filters as the page.
-    private var lastInput: InsightsInput?
+    /// The snapshot behind `result`, reused for item detail so it uses
+    /// exactly the same period and filters as the page.
+    private(set) var lastInput: InsightsInput?
     private var calculationTask: Task<Void, Never>?
-    private var lookupTask: Task<Void, Never>?
+    private var staleTask: Task<Void, Never>?
 
-    /// How many periods the trend chart shows, including the current one.
-    private let trendPeriodCount = 6
+    /// Periods the trend shows, including the current one.
+    let trendPeriodCount = 6
 
     // MARK: - Periods
 
@@ -57,7 +58,7 @@ class InsightsViewModel: ObservableObject {
     /// The date interval currently displayed.
     var currentDateInterval: DateInterval { interval(offset: periodOffset) }
 
-    /// "month", "week" or "year", for sentences like "by this point last month".
+    /// "month", "week" or "year", for sentences like "this month".
     var periodNoun: String {
         switch timeRange {
         case .thisWeek:  return "week"
@@ -66,6 +67,18 @@ class InsightsViewModel: ObservableObject {
         case .allTime:   return "period"
         }
     }
+
+    var periodKind: InsightPeriodKind {
+        switch timeRange {
+        case .thisWeek:  return .week
+        case .thisMonth: return .month
+        case .thisYear:  return .year
+        case .allTime:   return .allTime
+        }
+    }
+
+    /// The period on screen contains today.
+    var isInProgress: Bool { timeRange != .allTime && currentDateInterval.contains(Date()) }
 
     // MARK: - Period Navigation
 
@@ -98,45 +111,38 @@ class InsightsViewModel: ObservableObject {
     func calculate(accountStore: AccountStore, transactionStore: TransactionStore) {
         let input = makeInput(accountStore: accountStore, transactionStore: transactionStore)
         lastInput = input
-        isLoading = true
 
         calculationTask?.cancel()
+        staleTask?.cancel()
+        // Dim only if the work takes long enough to notice.
+        staleTask = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            withMotion { self.isStale = true }
+        }
         calculationTask = Task {
             let computed = await Task.detached(priority: .userInitiated) {
                 InsightsEngine.compute(input)
             }.value
             guard !Task.isCancelled else { return }
+            self.staleTask?.cancel()
             self.result = computed
-            self.isLoading = false
-        }
-        refreshLookup()
-    }
-
-    /// Recomputes the Remark Lookup after a short pause in typing.
-    func refreshLookup() {
-        lookupTask?.cancel()
-        let term = lookupTerm.trimmingCharacters(in: .whitespaces)
-        guard !term.isEmpty, let input = lastInput else {
-            lookup = nil
-            return
-        }
-        lookupTask = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            let stats = await Task.detached(priority: .userInitiated) {
-                InsightsEngine.remarkStats(terms: [term], input: input)
-            }.value
-            guard !Task.isCancelled else { return }
-            self.lookup = stats
+            if self.isStale { withMotion { self.isStale = false } }
         }
     }
 
-    /// Stats for a set of remark terms (a bucket), computed with the page's
-    /// current period and filters. Used by the bucket drill-down.
-    func remarkStats(terms: [String]) async -> RemarkTermStats {
-        guard let input = lastInput else { return .empty }
+    /// One item's figures over `window` periods ending at the period on
+    /// screen, with the page's filters.
+    func itemDetail(_ key: InsightItemKey, window: Int) async -> ItemDetailResult {
+        guard var input = lastInput else { return .empty }
+        // Months get 12 extra periods for "same month last year".
+        let showsLastYear = timeRange == .thisMonth
+        input.periods = historyPeriods(count: window + (showsLastYear ? 12 : 0), now: Date(),
+                                       labelsYear: window > 6)
+        let periods = input.periods
         return await Task.detached(priority: .userInitiated) {
-            InsightsEngine.remarkStats(terms: terms, input: input)
+            ItemDetailBuilder.build(key, input: input, periods: periods, window: window,
+                                    showsLastYear: showsLastYear)
         }.value
     }
 
@@ -176,23 +182,7 @@ class InsightsViewModel: ObservableObject {
             }
         }
 
-        // Comparison: like-for-like while the current period is in
-        // progress ("by this point last month"), else the whole previous one.
-        let current = currentDateInterval
-        var comparison: DateInterval?
-        var likeForLike = false
-        if timeRange != .allTime {
-            let previous = interval(offset: periodOffset - 1)
-            if current.contains(now) {
-                let elapsed = now.timeIntervalSince(current.start)
-                let end = min(previous.start.addingTimeInterval(elapsed), previous.end)
-                comparison = DateInterval(start: previous.start, end: end)
-                likeForLike = true
-            } else {
-                comparison = previous
-            }
-        }
-
+        let active = accounts.filter { !$0.isArchived }
         return InsightsInput(
             transactions: transactionStore.transactions,
             filters: filters,
@@ -200,7 +190,7 @@ class InsightsViewModel: ObservableObject {
             showsSpending: showsSpending,
             accountTypes: Dictionary(accounts.map { ($0.id, $0.accountType) }, uniquingKeysWith: { a, _ in a }),
             accountNames: Dictionary(accounts.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }),
-            activeAccountIDs: Set(accounts.filter { !$0.isArchived }.map { $0.id }),
+            activeAccountIDs: Set(active.map { $0.id }),
             lastReconciled: Dictionary(accounts.compactMap { account in
                 account.lastReconciledDate.map { (account.id, $0) }
             }, uniquingKeysWith: { a, _ in a }),
@@ -213,27 +203,42 @@ class InsightsViewModel: ObservableObject {
             buckets: transactionStore.remarkBuckets.map {
                 InsightBucketInfo(id: $0.id, name: $0.name, terms: RemarkMatcher.parse($0.terms))
             },
-            current: current,
-            comparison: comparison,
-            comparisonIsLikeForLike: likeForLike,
-            trendPeriods: trendPeriods(now: now),
-            now: now
+            current: currentDateInterval,
+            periods: historyPeriods(count: historyCount, now: now),
+            now: now,
+            periodKind: periodKind,
+            showsSaved: active.contains { $0.accountType == .goal },
+            showsDebt: active.contains { $0.accountType == .debt },
+            trendCount: trendPeriodCount
         )
     }
 
-    /// The last `trendPeriodCount` periods ending at the one on screen.
+    /// Enough earlier periods for 12 in the pace band, 6–8 for What
+    /// Changed, and 6 in the trend.
+    private var historyCount: Int {
+        switch timeRange {
+        case .thisWeek:  return 16
+        case .thisMonth: return 18
+        case .thisYear:  return 8
+        case .allTime:   return trendPeriodCount
+        }
+    }
+
+    /// The last `count` periods ending at the one on screen, oldest first.
     /// "All Time" has no period size, so it uses calendar months.
-    private func trendPeriods(now: Date) -> [InsightPeriod] {
+    /// - Parameter labelsYear: month labels carry the year ("Mar 26"), for
+    ///   windows that can span more than a year.
+    func historyPeriods(count: Int, now: Date, labelsYear: Bool = false) -> [InsightPeriod] {
         let calendar = Calendar.current
         let formatter = DateFormatter()
         switch timeRange {
-        case .thisWeek:            formatter.dateFormat = "d MMM"
-        case .thisMonth, .allTime: formatter.dateFormat = "MMM"
+        case .thisWeek:            formatter.setLocalizedDateFormatFromTemplate("d MMM")
+        case .thisMonth, .allTime: formatter.setLocalizedDateFormatFromTemplate(labelsYear ? "MMM yy" : "MMM")
         case .thisYear:            formatter.dateFormat = "yyyy"
         }
 
         var periods: [InsightPeriod] = []
-        for back in stride(from: trendPeriodCount - 1, through: 0, by: -1) {
+        for back in stride(from: count - 1, through: 0, by: -1) {
             let periodInterval: DateInterval?
             if timeRange == .allTime {
                 periodInterval = calendar.date(byAdding: .month, value: -back, to: now)

@@ -59,8 +59,17 @@ struct TransactionDetailView: View {
                     DetailRow(label: "Category", value: categoryName)
                 }
                 
+                if !transaction.who.isEmpty {
+                    DetailRow(label: "Who", value: DetailFields.text(of: transaction.who))
+                }
+                if !transaction.place.isEmpty {
+                    DetailRow(label: "Place", value: transaction.place)
+                }
+                if !transaction.tags.isEmpty {
+                    DetailRow(label: "Tags", value: DetailFields.text(of: transaction.tags))
+                }
                 if !transaction.remark.isEmpty {
-                    DetailRow(label: "Remark", value: transaction.remark)
+                    DetailRow(label: "Note", value: transaction.remark)
                 }
                 
                 if transaction.isOutlier {
@@ -101,9 +110,9 @@ struct TransactionDetailView: View {
             AddTransactionView(duplicatingTransaction: transaction)
         }
         .confirmingDeletion(of: $transactionToDelete) { transaction in
-            transaction.remark.isEmpty
+            DetailFields.primaryText(of: transaction).isEmpty
                 ? "Delete This \(transaction.amount.formattedCurrency(symbol: currencySymbol)) Transaction?"
-                : "Delete “\(transaction.remark)”?"
+                : "Delete “\(DetailFields.primaryText(of: transaction))”?"
         } message: { transaction in
             transaction.linkedTransactionID == nil
                 ? "This can't be undone."

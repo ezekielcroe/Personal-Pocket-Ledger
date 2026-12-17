@@ -48,8 +48,14 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsPage.categories) {
                         Label("Categories", systemImage: "folder")
                     }
+                    NavigationLink(value: SettingsPage.templates) {
+                        Label("Templates", systemImage: "doc.on.doc")
+                    }
+                    NavigationLink(value: SettingsPage.transactionDetails) {
+                        Label("Transaction Details", systemImage: "list.bullet.rectangle")
+                    }
                     NavigationLink(value: SettingsPage.buckets) {
-                        Label("Remark Buckets", systemImage: "text.magnifyingglass")
+                        Label("Buckets", systemImage: "text.magnifyingglass")
                     }
                 }
 
@@ -77,7 +83,7 @@ struct SettingsView: View {
                                     Picker(selection: $defaultTab, label: Label("Default Tab", systemImage: "square.grid.2x2")) {
                                         Text("Accounts").tag(0)
                                         Text("Transact").tag(1)
-                                        Text("Templates").tag(2)
+                                        Text("Add").tag(2)
                                         Text("Insights").tag(3)
                                         Text("More").tag(4)
                                     }
@@ -207,6 +213,8 @@ struct SettingsView: View {
         case .books:      ManageBooksView()
         case .categories: ManageCategoriesView()
         case .buckets:    ManageBucketsView()
+        case .templates:  ManageTemplatesView()
+        case .transactionDetails: TransactionDetailsSettingsView()
         case .iCloudSync: CloudSyncSettingsView()
         case .export:     ExportView()
         case .backups:    BackupsView()
@@ -217,7 +225,7 @@ struct SettingsView: View {
     // MARK: - Private Helpers
 
     private var eraseMessage: String {
-        var text = "Every account, group, transaction and template in this book is deleted, along with its reminders, saved views and remark buckets. Categories go back to the defaults. This can't be undone."
+        var text = "Every account, group, transaction and template in this book is deleted, along with its reminders, saved views and buckets. Categories go back to the defaults. This can't be undone."
         if cloudSync.isEnabled {
             text += " With iCloud Sync on, the book is erased on your other devices too."
         }
@@ -268,5 +276,5 @@ struct SettingsView: View {
 
 /// Pages reachable from the More tab.
 enum SettingsPage: Hashable {
-    case books, categories, buckets, iCloudSync, export, backups, userGuide
+    case books, categories, templates, transactionDetails, buckets, iCloudSync, export, backups, userGuide
 }

@@ -42,7 +42,6 @@ struct PocketLedgerApp: App {
     @State private var selectedTab: Int = 0
     @State private var showAddAccount = false
     @State private var showAddGroup = false
-    @State private var showAddTransaction = false
 
     var body: some Scene {
         WindowGroup {
@@ -50,8 +49,7 @@ struct PocketLedgerApp: App {
                 ContentView(
                     selectedTab: $selectedTab,
                     showAddAccount: $showAddAccount,
-                    showAddGroup: $showAddGroup,
-                    showAddTransaction: $showAddTransaction
+                    showAddGroup: $showAddGroup
                 )
                 .environmentObject(accountStore)
                 .environmentObject(transactionStore)
@@ -162,7 +160,7 @@ struct PocketLedgerApp: App {
                 Button("Go to Transactions") { selectedTab = 1 }
                     .keyboardShortcut("2", modifiers: [.command])
                 
-                Button("Go to Templates") { selectedTab = 2 }
+                Button("Go to Add") { selectedTab = 2 }
                     .keyboardShortcut("3", modifiers: [.command])
                 
                 Button("Go to Insights") { selectedTab = 3 }
@@ -182,7 +180,8 @@ struct PocketLedgerApp: App {
                 Button("Add Group") { showAddGroup = true }
                     .keyboardShortcut("G", modifiers: [.command])
                 
-                Button("Add Transaction") { showAddTransaction = true }
+                // New transactions start in the Add tab, from an account.
+                Button("Add Transaction") { selectedTab = 2 }
                     .keyboardShortcut("T", modifiers: [.command])
             }
         }

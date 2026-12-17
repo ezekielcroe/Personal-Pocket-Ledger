@@ -4,14 +4,30 @@ import UIKit
 /// The transaction form. Design intent ("Capture is the job"): the user
 /// still makes every decision — type, amount, account, category — but the
 /// form removes mechanical effort around those decisions: the last-used
-/// account is pre-selected, common categories are one tap away, past
-/// remarks complete as you type, and "Last time" offers (never applies)
+/// account is pre-selected, common categories are one tap away, past values
+/// complete in the keyboard bar, and "Last time" offers (never applies)
 /// what you did the previous time.
+///
+/// Layout (Pattern 3, Form): a header with type and amount; one row for
+/// account and date; category chips; then the detail fields switched on in
+/// Settings (Who, Place, Tags, Note). Rarely used options live in the "…"
+/// menu. Typing never adds rows: suggestions sit in the keyboard bar.
+///
+/// Opened from the Add tab, type and account are already chosen ("settled"):
+/// the type switch goes and the account is a fixed label beside the date.
+/// Edits, duplicates, Move to a Goal and templates whose account no longer
+/// fits use the full form.
 struct AddTransactionView: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @EnvironmentObject var accountStore: AccountStore
     @Environment(\.dismiss) var dismiss
     @AppStorage("currencySymbol") var currencySymbol: String = "$"
+
+    // Which detail fields the form shows (Settings › Transaction Details).
+    @AppStorage(DetailFieldSettings.whoKey) var settingShowsWho = true
+    @AppStorage(DetailFieldSettings.placeKey) var settingShowsPlace = false
+    @AppStorage(DetailFieldSettings.tagsKey) var settingShowsTags = true
+    @AppStorage(DetailFieldSettings.noteKey) var settingShowsNote = true
 
     // Mode
     let initialType: TransactionType?
@@ -19,6 +35,12 @@ struct AddTransactionView: View {
     let editingTransaction: Transaction?
     /// When set, the form opens pre-filled as a NEW transaction (date = today).
     let duplicatingTransaction: Transaction?
+    /// "Move to a Goal" from Insights: a transfer with the amount filled in
+    /// and the To picker open, offering only Goal accounts.
+    let movesToGoal: Bool
+    /// Opened with type and account already chosen (the Add tab, or a
+    /// template). See `isSettled`.
+    let opensSettled: Bool
 
     @State var linkedTransaction: Transaction?
 
@@ -27,24 +49,33 @@ struct AddTransactionView: View {
 
     // Transaction Data
     @State var accountID: UUID?
+    /// True while the account is the pre-selected last-used one, so
+    /// "Last time" may still replace it.
+    @State var accountIsDefault = false
     @State var transferTargetAccountID: UUID?
     @State var categoryID: UUID?
     @State var amountString: String = ""
     @State var date: Date = Date()
     @State var isOutlier: Bool = false
+    @State var whoText: String = ""
+    @State var placeText: String = ""
+    @State var tagsText: String = ""
+    /// The Note (stored as `remark`).
     @State var remark: String = ""
 
-    // Autocomplete suggestions for the remark field
-    @State var remarkSuggestionList: [RemarkSuggestion] = []
+    /// Suggestions for the focused field, shown in the keyboard bar.
+    @State var fieldSuggestions: [FieldSuggestion] = []
 
     // Template State
     @State var isShowingTemplateSheet: Bool = false
     @State var templateName: String = ""
 
-    // Sheet State (Half-Menu Triggers)
+    // Sheets
     @State var showAccountPicker = false
     @State var showTransferTargetPicker = false
     @State var showCategoryPicker = false
+    @State var showDatePicker = false
+    @State var showFieldSettings = false
 
     // Batch entry ("Save &")
     @State var savedBanner: SavedBanner?
@@ -56,9 +87,9 @@ struct AddTransactionView: View {
     }
 
     // MARK: - Focus State
-    enum Field: Hashable {
-        case amount
-        case remark
+    /// In on-screen order; Return moves through them (see `nextField`).
+    enum Field: Hashable, CaseIterable {
+        case amount, who, place, tags, note
     }
 
     @FocusState var focusedField: Field?
@@ -67,12 +98,17 @@ struct AddTransactionView: View {
     init(initialType: TransactionType? = nil,
          template: TransactionTemplate? = nil,
          editingTransaction: Transaction? = nil,
-         duplicatingTransaction: Transaction? = nil) {
+         duplicatingTransaction: Transaction? = nil,
+         goalTransferAmount: Decimal? = nil,
+         accountID: UUID? = nil) {
 
         self.initialType = initialType
         self.template = template
         self.editingTransaction = editingTransaction
         self.duplicatingTransaction = duplicatingTransaction
+        self.movesToGoal = goalTransferAmount != nil
+        self.opensSettled = editingTransaction == nil && duplicatingTransaction == nil
+            && goalTransferAmount == nil && (accountID != nil || template?.accountID != nil)
 
         // 1. Determine Initial Type
         var startType: TransactionType = .outflow
@@ -82,207 +118,68 @@ struct AddTransactionView: View {
             startType = dup.type
         } else if let tpl = template {
             startType = tpl.type
+        } else if goalTransferAmount != nil {
+            startType = .transfer
         } else if let t = initialType {
             startType = t
         }
         _type = State(initialValue: startType)
 
         // 2. Pre-fill Data
-        if let edit = editingTransaction {
-            _accountID = State(initialValue: edit.accountID)
-            _categoryID = State(initialValue: edit.categoryID)
-            _amountString = State(initialValue: Self.plainAmount(edit.amount))
-            _date = State(initialValue: edit.date)
-            _isOutlier = State(initialValue: edit.isOutlier)
-            _remark = State(initialValue: edit.remark)
-            // Note: Transfer target is loaded in onAppear via the linked transaction
-        } else if let dup = duplicatingTransaction {
-            // Copy everything except the date, which defaults to today.
-            _accountID = State(initialValue: dup.accountID)
-            _categoryID = State(initialValue: dup.categoryID)
-            _amountString = State(initialValue: Self.plainAmount(dup.amount))
-            _isOutlier = State(initialValue: dup.isOutlier)
-            _remark = State(initialValue: dup.remark)
-            // Note: If this is one leg of a transfer, onAppear resolves the
-            // partner leg and switches the form into Transfer mode.
+        let source: Transaction? = editingTransaction ?? duplicatingTransaction
+        if let source {
+            _accountID = State(initialValue: source.accountID)
+            _categoryID = State(initialValue: source.categoryID)
+            _amountString = State(initialValue: Self.plainAmount(source.amount))
+            _isOutlier = State(initialValue: source.isOutlier)
+            _remark = State(initialValue: source.remark)
+            _whoText = State(initialValue: DetailFields.text(of: source.who))
+            _placeText = State(initialValue: source.place)
+            _tagsText = State(initialValue: DetailFields.text(of: source.tags))
+            // A duplicate keeps today's date. If either is one leg of a
+            // transfer, onAppear resolves the partner leg.
+            if editingTransaction != nil { _date = State(initialValue: source.date) }
         } else if let tpl = template {
             _accountID = State(initialValue: tpl.accountID)
             _categoryID = State(initialValue: tpl.categoryID)
             _isOutlier = State(initialValue: tpl.isOutlier)
             _remark = State(initialValue: tpl.remark)
+            _whoText = State(initialValue: DetailFields.text(of: tpl.who))
+            _placeText = State(initialValue: tpl.place)
+            _tagsText = State(initialValue: DetailFields.text(of: tpl.tags))
             _transferTargetAccountID = State(initialValue: tpl.transferTargetAccountID)
+        } else if let goalTransferAmount {
+            _amountString = State(initialValue: Self.plainAmount(goalTransferAmount))
+        }
+        if let accountID, editingTransaction == nil, duplicatingTransaction == nil {
+            _accountID = State(initialValue: accountID)
         }
     }
+
+    /// Type and account were chosen before the form opened, and the
+    /// account still fits. A template whose account was archived or changed
+    /// type loses it on appear, and the form falls back to its full layout.
+    var isSettled: Bool { opensSettled && accountID != nil }
 
     // MARK: - Body
 
     var body: some View {
         NavigationStack {
-            Form {
-                // SECTION 1: TYPE — chosen before the amount, so the account
-                // and category steps that follow already know the rules.
-                if editingTransaction == nil {
-                    Section {
-                        Picker("Type", selection: $type) {
-                            ForEach(TransactionType.allCases) { t in
-                                Text(t.rawValue.capitalized).tag(t)
-                            }
-                        }
-                        .pickerStyle(SegmentedPickerStyle())
+            ScrollViewReader { proxy in
+                Form {
+                    headerSection
+                    accountAndDateSection
+                    if type != .transfer {
+                        categorySection
+                    }
+                    if !visibleDetailFields.isEmpty {
+                        detailsSection
                     }
                 }
-
-                // SECTION 2: AMOUNT
-                Section(header: Text("Amount")) {
-                    VStack(spacing: 4) {
-                        TextField("0.00", text: $amountString)
-                            .keyboardType(.decimalPad)
-                            .font(.heroAmount)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(MoneyDirection(type).color)
-                            .focused($focusedField, equals: .amount)
-                            .onSubmit {
-                                // Hardware keyboards; the on-screen pad uses "Next".
-                                handleAmountSubmit()
-                            }
-
-                        // Live result while a calculation is being typed.
-                        if let preview = amountPreview {
-                            Text(preview.text)
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundColor(.secondary)
-                                .transition(.opacity)
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-
-                // SECTION 3: ACCOUNT
-                Section {
-                    if editingTransaction != nil, linkedTransaction != nil {
-                        // If editing a linked transfer, show a locked label
-                        HStack {
-                            Text("Type")
-                            Spacer()
-                            HStack {
-                                Image(systemName: "link")
-                                Text("Linked Transfer")
-                            }
-                            .foregroundColor(.secondary)
-                        }
-                    }
-
-                    if type == .transfer {
-                        pickerRow(label: "From Account", value: accountName(for: accountID)) {
-                            showAccountPicker = true
-                        }
-                        pickerRow(label: "To Account", value: accountName(for: transferTargetAccountID)) {
-                            showTransferTargetPicker = true
-                        }
-                    } else {
-                        pickerRow(label: "Account", value: accountName(for: accountID)) {
-                            showAccountPicker = true
-                        }
-                    }
-                }
-
-                // SECTION 4: CATEGORY — common categories as one-tap chips,
-                // with the full searchable list behind "More".
-                if type != .transfer {
-                    Section(header: Text("Category")) {
-                        let chips = categoryChips
-                        if chips.isEmpty {
-                            pickerRow(label: "Category", value: categoryName(for: categoryID)) {
-                                showCategoryPicker = true
-                            }
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(chips) { category in
-                                        CategoryChip(category: category,
-                                                     isSelected: category.id == categoryID) {
-                                            selectCategory(category.id)
-                                        }
-                                    }
-                                    if showsMoreCategoriesChip(besides: chips) {
-                                        Button {
-                                            showCategoryPicker = true
-                                        } label: {
-                                            Label("More", systemImage: "ellipsis")
-                                                .font(.subheadline)
-                                                .padding(.horizontal, 12)
-                                                .padding(.vertical, 7)
-                                                .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.4)))
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("More categories")
-                                    }
-                                }
-                                .padding(.vertical, 2)
-                            }
-                            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-                        }
-                    }
-                }
-
-                // SECTION 5: REMARK
-                Section(header: Text("Remark (Optional)")) {
-                    TextField("e.g. Starbucks #coffee", text: $remark)
-                        .focused($focusedField, equals: .remark)
-                        .submitLabel(.done)
-                        .autocorrectionDisabled()
-                        .onSubmit(handleRemarkSubmit)
-                        .onKeyPress(.tab) {
-                            // Hardware keyboards (iPad / Mac): Tab completes
-                            // the top suggestion — prefix matches only.
-                            if let top = acceptableSuggestion {
-                                applyRemarkSuggestion(top)
-                                return .handled
-                            }
-                            return .ignored
-                        }
-
-                    if focusedField == .remark {
-                        ForEach(remarkSuggestionList) { suggestion in
-                            Button {
-                                applyRemarkSuggestion(suggestion)
-                            } label: {
-                                suggestionRow(suggestion)
-                            }
-                        }
-                    }
-
-                    lastTimeHint
-                }
-
-                // SECTION 6: DATE
-                Section {
-                    HStack(spacing: 12) {
-                        dateChip("Yesterday", isSelected: Calendar.current.isDateInYesterday(date)) {
-                            date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-                        }
-                        dateChip("Today", isSelected: Calendar.current.isDateInToday(date)) {
-                            date = Date()
-                        }
-                    }
-                    .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 0, trailing: 20))
-                    .listRowBackground(Color.clear)
-
-                    DatePicker("Date", selection: $date, displayedComponents: [.date])
-                }
-
-                // SECTION 7: OPTIONS
-                Section(header: Text("Options")) {
-                    Toggle("Flag as Outlier", isOn: $isOutlier)
-
-                    if editingTransaction == nil {
-                        Button {
-                            templateName = suggestedTemplateName
-                            isShowingTemplateSheet = true
-                        } label: {
-                            Text("Save as Template")
-                        }
-                    }
+                // The focused field always sits above the keyboard.
+                .onChange(of: focusedField) { _, field in
+                    guard let field else { return }
+                    withMotion { proxy.scrollTo(field, anchor: .center) }
                 }
             }
             .formToolbar(
@@ -296,42 +193,20 @@ struct AddTransactionView: View {
             )
             .overlay(alignment: .top) { savedBannerView }
             .toolbar {
-                // Operators only make sense in the amount field; the remark
-                // field gets a plain Done.
-                ToolbarItemGroup(placement: .keyboard) {
-                    if focusedField == .amount {
-                        HStack(spacing: 18) {
-                            operatorButton("plus", insert: "+", label: "Plus")
-                            operatorButton("minus", insert: "-", label: "Minus")
-                            operatorButton("multiply", insert: "*", label: "Times")
-                            operatorButton("divide", insert: "/", label: "Divided by")
-                        }
-                        .font(.body.weight(.semibold))
-                        Spacer()
-                        Button("Next") { handleAmountSubmit() }
-                            .fontWeight(.semibold)
-                    } else {
-                        Spacer()
-                        Button("Done") {
-                            remark = remark.trimmingCharacters(in: .whitespaces)
-                            focusedField = nil
-                        }
-                        .fontWeight(.semibold)
-                    }
-                }
+                ToolbarItem(placement: .primaryAction) { optionsMenu }
+                ToolbarItemGroup(placement: .keyboard) { keyboardBar }
             }
             .alert("Save as Template", isPresented: $isShowingTemplateSheet) {
                 TextField("Template name", text: $templateName)
                 Button("Save Template") { saveTemplate() }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("Name this template. It starts from the remark or category.")
+                Text("Name this template. It starts from Who, the Note or the category.")
             }
             .sheet(isPresented: $showAccountPicker) {
                 advanceAfterAccountSelection()
             } content: {
                 NavigationStack {
-                    // Filter accounts based on transaction type
                     SelectionView(
                         title: type == .transfer ? "From Account" : "Account",
                         items: accountsForSourceSelection,
@@ -344,10 +219,11 @@ struct AddTransactionView: View {
                 advanceAfterTransferTargetSelection()
             } content: {
                 NavigationStack {
-                    // All accounts except the source (Debt accounts ARE valid targets)
+                    // All accounts except the source (Debt accounts ARE
+                    // valid targets); only Goals for "Move to a Goal".
                     SelectionView(
-                        title: "To Account",
-                        items: accountStore.accounts.filter { $0.id != accountID && !$0.isArchived },
+                        title: movesToGoal ? "Goal" : "To Account",
+                        items: transferTargets,
                         selectedID: $transferTargetAccountID
                     )
                 }
@@ -361,57 +237,20 @@ struct AddTransactionView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
-            .onAppear {
-                if amountString.isEmpty && editingTransaction == nil {
-                    focusedField = .amount
-                }
-                // If editing one leg of a transfer, resolve the partner leg.
-                // The outflow leg is always the "From" side, so orientation
-                // is correct no matter which leg was tapped in the list.
-                if let edit = editingTransaction,
-                   let linkedID = edit.linkedTransactionID,
-                   let partner = transactionStore.transactions.first(where: { $0.id == linkedID }) {
-                    self.linkedTransaction = partner
-                    self.type = .transfer // Ensure UI shows as transfer
-                    if edit.type == .outflow {
-                        self.accountID = edit.accountID
-                        self.transferTargetAccountID = partner.accountID
-                    } else {
-                        self.accountID = partner.accountID
-                        self.transferTargetAccountID = edit.accountID
-                    }
-                }
-                // A category whose type was changed after this transaction
-                // was recorded (or that was deleted) isn't offered under
-                // this type, so ask for a new one rather than keep it.
-                if let edit = editingTransaction, edit.linkedTransactionID == nil,
-                   !hasUsableCategory(edit) {
-                    categoryID = nil
-                }
-                // If duplicating one leg of a transfer, reconstruct the
-                // whole transfer. The outflow leg is always the "From" side,
-                // so orientation is correct no matter which leg was swiped.
-                if let dup = duplicatingTransaction,
-                   let linkedID = dup.linkedTransactionID,
-                   let partner = transactionStore.transactions.first(where: { $0.id == linkedID }) {
-                    self.type = .transfer
-                    if dup.type == .outflow {
-                        self.accountID = dup.accountID
-                        self.transferTargetAccountID = partner.accountID
-                    } else {
-                        self.accountID = partner.accountID
-                        self.transferTargetAccountID = dup.accountID
-                    }
-                }
-                // A template or duplicate may carry selections that are no
-                // longer allowed (e.g. the account has since become a Goal,
-                // or was archived). Clear them so the form shows "Select",
-                // then pre-select the last-used account if none is set.
-                if editingTransaction == nil {
-                    clearInvalidSelections()
-                    applyDefaultAccountIfNeeded()
+            .sheet(isPresented: $showDatePicker) {
+                datePickerSheet
+            }
+            .sheet(isPresented: $showFieldSettings) {
+                NavigationStack {
+                    TransactionDetailsSettingsView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showFieldSettings = false }
+                            }
+                        }
                 }
             }
+            .onAppear(perform: prepareOnAppear)
             // Account and category rules depend on the type. Without this,
             // picking a Goal account under Inflow and then switching to
             // Outflow would save an outflow from a Goal — bypassing the lock.
@@ -420,20 +259,56 @@ struct AddTransactionView: View {
                     clearInvalidSelections()
                     applyDefaultAccountIfNeeded()
                 }
-                refreshRemarkSuggestions()
+                refreshSuggestions()
             }
-            .onChange(of: remark) { _, _ in
-                refreshRemarkSuggestions()
-            }
-            .onChange(of: categoryID) { _, _ in
-                refreshRemarkSuggestions()
-            }
-            .onChange(of: focusedField) { _, newValue in
-                if newValue == .remark {
-                    refreshRemarkSuggestions()
-                }
-            }
+            .onChange(of: whoText) { _, _ in refreshSuggestions() }
+            .onChange(of: placeText) { _, _ in refreshSuggestions() }
+            .onChange(of: tagsText) { _, _ in refreshSuggestions() }
+            .onChange(of: remark) { _, _ in refreshSuggestions() }
+            .onChange(of: categoryID) { _, _ in refreshSuggestions() }
+            .onChange(of: focusedField) { _, _ in refreshSuggestions() }
         }
     }
 
+    // MARK: - Appear
+
+    func prepareOnAppear() {
+        if amountString.isEmpty && editingTransaction == nil {
+            focusedField = .amount
+        }
+        // Editing or duplicating one leg of a transfer: resolve the partner
+        // leg. The outflow leg is always the "From" side, so orientation is
+        // correct no matter which leg was tapped.
+        if let leg = editingTransaction ?? duplicatingTransaction,
+           let linkedID = leg.linkedTransactionID,
+           let partner = transactionStore.transactions.first(where: { $0.id == linkedID }) {
+            if editingTransaction != nil { linkedTransaction = partner }
+            type = .transfer
+            if leg.type == .outflow {
+                accountID = leg.accountID
+                transferTargetAccountID = partner.accountID
+            } else {
+                accountID = partner.accountID
+                transferTargetAccountID = leg.accountID
+            }
+        }
+        // A category whose type was changed after this transaction was
+        // recorded (or that was deleted) isn't offered under this type, so
+        // ask for a new one rather than keep it.
+        if let edit = editingTransaction, edit.linkedTransactionID == nil, !hasUsableCategory(edit) {
+            categoryID = nil
+        }
+        // A template or duplicate may carry selections that are no longer
+        // allowed (e.g. the account has since become a Goal, or was
+        // archived). Clear them, then pre-select the last-used account.
+        if editingTransaction == nil {
+            clearInvalidSelections()
+            applyDefaultAccountIfNeeded()
+        }
+        if movesToGoal {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                showTransferTargetPicker = true
+            }
+        }
+    }
 }
