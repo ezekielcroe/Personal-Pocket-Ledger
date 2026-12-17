@@ -172,9 +172,9 @@ struct TransactionListView: View {
                 }
             }
             .confirmingDeletion(of: $transactionToDelete) { transaction in
-                transaction.remark.isEmpty
+                DetailFields.primaryText(of: transaction).isEmpty
                     ? "Delete This \(transaction.amount.formattedCurrency(symbol: currencySymbol)) Transaction?"
-                    : "Delete “\(transaction.remark)”?"
+                    : "Delete “\(DetailFields.primaryText(of: transaction))”?"
             } message: { transaction in
                 transaction.linkedTransactionID == nil
                     ? "This can't be undone."
@@ -192,7 +192,7 @@ struct TransactionListView: View {
             Divider()
             
             HStack(spacing: 12) {
-                SearchField(prompt: "Search remarks, categories, accounts, amounts...",
+                SearchField(prompt: "Search who, place, tags, notes, amounts...",
                             text: $searchText, focus: $isSearchFocused)
                 
                 Button("Cancel") {
@@ -264,8 +264,8 @@ struct TransactionListView: View {
             Label("No Matches for “\(searchText)”", systemImage: "magnifyingglass")
         } description: {
             Text(showArchivedTransactions
-                 ? "Search looks at remarks, #tags, categories, accounts and amounts."
-                 : "Search looks at remarks, #tags, categories, accounts and amounts. Older transactions are archived and not searched.")
+                 ? "Search looks at Who, Place, Tags, Notes, categories, accounts and amounts."
+                 : "Search looks at Who, Place, Tags, Notes, categories, accounts and amounts. Older transactions are archived and not searched.")
         } actions: {
             Button("Clear Search") { searchText = "" }
             if !showArchivedTransactions && hasArchivedTransactions {

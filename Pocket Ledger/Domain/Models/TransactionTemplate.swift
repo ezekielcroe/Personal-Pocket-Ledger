@@ -8,8 +8,16 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
     var categoryID: UUID?
     var isOutlier: Bool
     var transferTargetAccountID: UUID?
-    /// Pre-filled remark for the transaction form.
+    /// Pre-filled Note for the transaction form (stored as "remark").
     var remark: String = ""
+    /// Pre-filled Who, Place and Tags. Written only when set, so templates
+    /// saved before these existed keep the same bytes (and aren't all
+    /// re-uploaded by iCloud sync).
+    var who: [String] = []
+    var place: String = ""
+    var tags: [String] = []
+    /// Unknown keys, kept for newer builds.
+    var preserved = PreservedFields()
     /// Tag IDs read from templates saved before the tag system was removed.
     /// Decoded so their names can be migrated into `remark`, never re-encoded.
     var legacyTagIDs: [UUID] = []
@@ -19,9 +27,10 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
     
     // MARK: - Codable Compatibility
     // Custom decoding so templates saved before `remark` existed still load.
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id, name, type, accountID, categoryID
         case isOutlier, transferTargetAccountID, remark, reminderSchedule
+        case who, place, tags
         case legacyTagIDs = "tagIDs"
     }
     
@@ -33,6 +42,9 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
          isOutlier: Bool = false,
          transferTargetAccountID: UUID? = nil,
          remark: String = "",
+         who: [String] = [],
+         place: String = "",
+         tags: [String] = [],
          reminderSchedule: ReminderSchedule? = nil) {
         self.id = id
         self.name = name
@@ -42,6 +54,9 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
         self.isOutlier = isOutlier
         self.transferTargetAccountID = transferTargetAccountID
         self.remark = remark
+        self.who = who
+        self.place = place
+        self.tags = tags
         self.reminderSchedule = reminderSchedule
     }
     
@@ -57,6 +72,10 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
         remark = try container.decodeIfPresent(String.self, forKey: .remark) ?? ""
         reminderSchedule = try container.decodeIfPresent(ReminderSchedule.self, forKey: .reminderSchedule)
         legacyTagIDs = try container.decodeIfPresent([UUID].self, forKey: .legacyTagIDs) ?? []
+        who = try container.decodeIfPresent([String].self, forKey: .who) ?? []
+        place = try container.decodeIfPresent(String.self, forKey: .place) ?? ""
+        tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        preserved = try PreservedFields(from: decoder, known: Set(CodingKeys.allCases.map(\.rawValue)))
     }
     
     func encode(to encoder: Encoder) throws {
@@ -70,7 +89,11 @@ nonisolated struct TransactionTemplate: Identifiable, Codable, Hashable, Equatab
         try container.encodeIfPresent(transferTargetAccountID, forKey: .transferTargetAccountID)
         try container.encode(remark, forKey: .remark)
         try container.encodeIfPresent(reminderSchedule, forKey: .reminderSchedule)
+        if !who.isEmpty { try container.encode(who, forKey: .who) }
+        if !place.isEmpty { try container.encode(place, forKey: .place) }
+        if !tags.isEmpty { try container.encode(tags, forKey: .tags) }
         // legacyTagIDs intentionally not encoded
+        try preserved.encode(to: encoder)
     }
 }
 

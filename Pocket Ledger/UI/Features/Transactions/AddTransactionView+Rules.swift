@@ -48,10 +48,21 @@ extension AddTransactionView {
     /// True while nothing has been typed, so swiping the sheet away loses
     /// nothing. Edits and duplicates always count as having input.
     var isPristine: Bool {
-        guard editingTransaction == nil, duplicatingTransaction == nil else { return false }
+        guard editingTransaction == nil, duplicatingTransaction == nil, !movesToGoal else { return false }
         let initialRemark = (template?.remark ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return amountString.trimmingCharacters(in: .whitespaces).isEmpty &&
-            remark.trimmingCharacters(in: .whitespacesAndNewlines) == initialRemark
+            remark.trimmingCharacters(in: .whitespacesAndNewlines) == initialRemark &&
+            DetailFields.list(from: whoText) == (template?.who ?? []) &&
+            DetailFields.clean(placeText) == (template?.place ?? "") &&
+            DetailFields.list(from: tagsText) == (template?.tags ?? [])
+    }
+
+    /// Accounts the To side may use: every active account except the From
+    /// one, or only Goals for "Move to a Goal".
+    var transferTargets: [Account] {
+        accountStore.accounts.filter {
+            $0.id != accountID && !$0.isArchived && (!movesToGoal || $0.accountType == .goal)
+        }
     }
 
     // MARK: - Selection Validity

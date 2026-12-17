@@ -28,7 +28,7 @@ struct GettingStartedView: View {
                 GuideDetailRow(
                     icon: "folder.fill", color: .accentColor,
                     title: "Five to Eight Is Plenty",
-                    description: "Food, Housing, Transport, Income. Put shop names in the remark instead. Manage them in More → Categories."
+                    description: "Food, Housing, Transport, Income. Put shop names in Who instead. Manage them in More → Categories."
                 )
             }
 
@@ -59,7 +59,7 @@ struct GettingStartedView: View {
             }
 
             Section(header: Text("Later, When You Want Them")) {
-                Text("Account groups, remarks and #tags, Insights, and separate books for business.")
+                Text("Account groups, Who and Tags, Insights, and separate books for business.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .padding(.vertical, 2)

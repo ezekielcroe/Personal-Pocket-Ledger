@@ -23,48 +23,6 @@ extension View {
     }
 }
 
-// MARK: - Allocation Bar
-
-/// The colours of the four flows, shared by the bar and its legend. The
-/// values and why they were picked live in Theme.swift.
-enum FlowColor {
-    static let spent = Color.flowSpent
-    static let saved = Color.flowSaved
-    static let debtPaid = Color.flowDebtPaid
-    static let leftOver = Color.flowLeftOver
-}
-
-/// Where the period's money went, as one bar: spent, saved, debt paid, and
-/// what's left. Scaled to income, or to total outgoings if those exceed it.
-struct AllocationBar: View {
-    let flows: PillarFlows
-
-    private var segments: [(Decimal, Color)] {
-        [
-            (flows.spent, FlowColor.spent),
-            (max(flows.savedNet, 0), FlowColor.saved),
-            (flows.debtPaid, FlowColor.debtPaid),
-            (max(flows.leftOver, 0), FlowColor.leftOver),
-        ].filter { $0.0 > 0 }
-    }
-
-    var body: some View {
-        GeometryReader { geometry in
-            let total = segments.reduce(Decimal(0)) { $0 + $1.0 }
-            HStack(spacing: 2) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                    let ratio = total > 0
-                        ? NSDecimalNumber(decimal: segment.0).doubleValue / NSDecimalNumber(decimal: total).doubleValue
-                        : 0
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(segment.1)
-                        .frame(width: max(0, geometry.size.width * ratio - 2))
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Breakdown Bar Row
 
 struct BreakdownBarRow: View {
@@ -82,10 +40,15 @@ struct BreakdownBarRow: View {
                 icon
                     .frame(width: 22)
 
-                Text(item.name)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundColor(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundColor(.primary)
+                    Text("\(item.count) transaction\(item.count == 1 ? "" : "s") · avg \(item.average.formattedCurrency(symbol: currencySymbol))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
 
                 Spacer()
 
@@ -146,8 +109,11 @@ struct BreakdownBarRow: View {
         case .account:   return item.accountType?.icon ?? "building.columns"
         case .group:     return "folder.fill"
         case .bucket:    return "text.magnifyingglass"
+        case .who:       return "person"
+        case .place:     return "mappin"
+        case .tag:       return "number"
         case .ungrouped: return "building.columns"
-        case .unmatched: return "questionmark.circle"
+        case .unmatched, .noValue: return "questionmark.circle"
         }
     }
 
@@ -155,8 +121,9 @@ struct BreakdownBarRow: View {
         switch item.kind {
         case .category:               return .primary
         case .account:                return item.accountType?.color ?? .primary
-        case .group, .bucket:         return .accentColor
-        case .ungrouped, .unmatched:  return .secondary
+        // Pocket Green marks only tappable things, so icons stay neutral.
+        case .group, .bucket, .who, .place, .tag: return .secondary
+        case .ungrouped, .unmatched, .noValue:    return .secondary
         }
     }
 

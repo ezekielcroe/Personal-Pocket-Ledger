@@ -35,14 +35,14 @@ struct InterfaceGuideView: View {
                 .padding(.vertical, 2)
             }
 
-            Section(header: Text("Remark Suggestions"),
-                    footer: Text("On a hardware keyboard, Tab works like Return.")) {
+            Section(header: Text("Suggestions"),
+                    footer: Text("On a hardware keyboard, Tab takes the first suggestion when it starts with what you typed.")) {
                 GuideDetailRow(icon: "text.cursor", color: .accentColor,
                                title: "Tap to Use",
-                               description: "Suggestions show whole remarks and words you've used. Type # for your tags.")
+                               description: "Values you've used before appear in the bar above the keyboard. In Who and Tags, a tapped value is followed by a comma so the next can follow.")
                 GuideDetailRow(icon: "return", color: .accentColor,
-                               title: "Return Completes a Match",
-                               description: "\"Star\" becomes \"Starbucks\". A word that only appears mid-suggestion is left as you typed it.")
+                               title: "Return Moves On",
+                               description: "Return goes from the amount to Who, Place, Tags and Note, skipping any you've turned off.")
             }
 
             Section(header: Text("Swipe a Transaction"),

@@ -17,6 +17,10 @@ nonisolated enum SyncRecordType: String, CaseIterable, Sendable {
     case account = "Account"
     case accountGroup = "AccountGroup"
     case transaction = "Transaction"
+    /// Who, Place and Tags of one transaction, keyed by its ID. A record of
+    /// its own so older builds, which skip types they don't know, never
+    /// strip it (see TransactionDetails.swift).
+    case transactionDetails = "TransactionDetails"
     case category = "Category"
     case template = "Template"
     case insightPreset = "InsightPreset"
@@ -103,6 +107,7 @@ extension BookSnapshot {
         try add(accounts, as: .account)
         try add(accountGroups, as: .accountGroup)
         try add(transactions, as: .transaction)
+        try add(TransactionDetailsJoin.split(transactions, orphans: orphanDetails), as: .transactionDetails)
         try add(categories, as: .category)
         try add(templates, as: .template)
         try add(insightPresets, as: .insightPreset)
@@ -134,7 +139,26 @@ extension BookSnapshot {
                 }
             case .upsert(.account, let data):       upsert(data, into: &accounts)
             case .upsert(.accountGroup, let data):  upsert(data, into: &accountGroups)
-            case .upsert(.transaction, let data):   upsert(data, into: &transactions)
+            case .upsert(.transaction, let data):
+                // The transaction record never carries details, so keep the
+                // ones already here (or waiting as an orphan).
+                guard var item = try? decoder.decode(Transaction.self, from: data) else { break }
+                if let index = transactions.firstIndex(where: { $0.id == item.id }) {
+                    item.details = transactions[index].details
+                    transactions[index] = item
+                } else {
+                    if let orphan = orphanDetails.firstIndex(where: { $0.id == item.id }) {
+                        item.details = orphanDetails.remove(at: orphan)
+                    }
+                    transactions.append(item)
+                }
+            case .upsert(.transactionDetails, let data):
+                guard let details = try? decoder.decode(TransactionDetails.self, from: data) else { break }
+                if let index = transactions.firstIndex(where: { $0.id == details.id }) {
+                    transactions[index].details = details
+                } else {
+                    upsert(data, into: &orphanDetails)
+                }
             case .upsert(.category, let data):      upsert(data, into: &categories)
             case .upsert(.template, let data):      upsert(data, into: &templates)
             case .upsert(.insightPreset, let data): upsert(data, into: &insightPresets)
@@ -144,7 +168,15 @@ extension BookSnapshot {
                 break // A book goes away by deleting its zone, not its record.
             case .delete(.account, let id):       accounts.removeAll { $0.id == id }
             case .delete(.accountGroup, let id):  accountGroups.removeAll { $0.id == id }
-            case .delete(.transaction, let id):   transactions.removeAll { $0.id == id }
+            case .delete(.transaction, let id):
+                // Its details go too; the next diff deletes their record.
+                transactions.removeAll { $0.id == id }
+                orphanDetails.removeAll { $0.id == id }
+            case .delete(.transactionDetails, let id):
+                if let index = transactions.firstIndex(where: { $0.id == id }) {
+                    transactions[index].details = TransactionDetails(id: id)
+                }
+                orphanDetails.removeAll { $0.id == id }
             case .delete(.category, let id):      categories.removeAll { $0.id == id }
             case .delete(.template, let id):      templates.removeAll { $0.id == id }
             case .delete(.insightPreset, let id): insightPresets.removeAll { $0.id == id }

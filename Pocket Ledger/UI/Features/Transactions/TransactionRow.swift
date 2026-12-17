@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Transaction row displaying: emoji | remark or account | amount
+/// Transaction row: emoji | Who (or the Note), then account and Place | amount
 struct TransactionRow: View {
     @EnvironmentObject var transactionStore: TransactionStore
     @EnvironmentObject var accountStore: AccountStore
@@ -17,8 +17,14 @@ struct TransactionRow: View {
                 .clipShape(Circle())
             
             VStack(alignment: .leading, spacing: 4) {
-                // Primary: Remark (or account name, or category if neither)
-                if !transaction.remark.isEmpty {
+                // Primary: Who, else the Note, else the account or category.
+                if !transaction.who.isEmpty {
+                    Text(DetailFields.text(of: transaction.who))
+                        .font(.body)
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else if !transaction.remark.isEmpty {
                     RemarkText.styled(transaction.remark)
                         .font(.body)
                         .foregroundColor(.primary)
@@ -39,6 +45,9 @@ struct TransactionRow: View {
                     if let account = account {
                         AccountTypeIcon(type: account.accountType, size: 14)
                         Text(account.name)
+                    }
+                    if !transaction.place.isEmpty {
+                        Text("· \(transaction.place)")
                     }
                     
                     if transaction.linkedTransactionID != nil {

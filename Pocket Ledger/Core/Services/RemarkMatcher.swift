@@ -2,20 +2,25 @@
 //  RemarkMatcher.swift
 //  Pocket Ledger
 //
-//  The one definition of "this remark matches this term", used by Insights
-//  (buckets, Remark Lookup), the bucket editor's preview, and RemarkBucket.
+//  The one definition of "this transaction matches this term", used by
+//  Insights (buckets), the bucket editor's preview, and RemarkBucket.
 //
-//  A remark has two kinds of content:
-//  - words — usually who you paid: "Starbucks", "Joe's Coffee"
-//  - #tags — a deliberate label for why: "#work", "#datenight"
+//  Terms look across all four detail fields: Who, Place, Tags and the
+//  Note. A transaction has two kinds of content:
+//  - words — from every field: "Starbucks", "Joe's Coffee", "Orchard"
+//  - tags — deliberate labels for why: its Tags, #tags in the Note, and an
+//    older remark read as tags (see DetailFields)
 //
 //  Term syntax (case never matters):
 //    star          words starting with "star"        Starbucks ✓  Mustard ✗
 //    "bar"         exactly the word "bar"            Bar ✓        Barber ✗
 //    joe's coffee  those words in order, the last    Joe's Coffeehouse ✓
 //                  one by prefix
-//    #work         exactly the tag #work             #work ✓      #workout ✗
-//    *bean         anywhere in the remark            Coffeebean ✓
+//    #work         exactly the tag work              work ✓       workout ✗
+//    #date night   exactly the tag "date night"
+//    *bean         anywhere in any field             Coffeebean ✓
+//    who:sam       words in Who only                 Who: Sam ✓   Note: Sam ✗
+//    place:ion     words in Place only
 //
 //  `nonisolated` because the project's default actor isolation is MainActor
 //  and this runs inside InsightsEngine's background work.
@@ -33,6 +38,12 @@ nonisolated enum RemarkTerm: Hashable, Sendable {
     case tag(String)
     /// Substring anywhere in the remark (the "*" escape hatch).
     case anywhere(String)
+    /// Words in one field only ("who:" or "place:"), matched like `.words`.
+    case field(DetailField, [String], exact: Bool)
+}
+
+nonisolated enum DetailField: String, Hashable, Sendable {
+    case who, place
 }
 
 // MARK: - Tokens
@@ -43,8 +54,11 @@ nonisolated struct RemarkTokens: Sendable {
     /// Lowercased words, punctuation trimmed. Tag bodies are included, so
     /// the term "coffee" also catches "#coffee".
     let words: [String]
-    /// Lowercased hashtags without "#".
+    /// Lowercased tag keys without "#".
     let tags: Set<String>
+    /// Words of the Who and Place fields, for "who:" and "place:" terms.
+    var whoWords: [String] = []
+    var placeWords: [String] = []
 }
 
 // MARK: - Matcher
@@ -59,8 +73,17 @@ nonisolated enum RemarkMatcher {
         guard !text.isEmpty else { return nil }
 
         if text.hasPrefix("#") {
-            let body = tagBody(text.dropFirst())
+            // Tags may hold several words: "#date night".
+            let body = DetailFields.key(String(text.dropFirst()))
+                .trimmingCharacters(in: .punctuationCharacters.union(.symbols))
             return body.isEmpty ? nil : .tag(body)
+        }
+
+        for field in [DetailField.who, .place] where text.hasPrefix(field.rawValue + ":") {
+            guard case .words(let words, let exact)? = parse(String(text.dropFirst(field.rawValue.count + 1))) else {
+                return nil
+            }
+            return .field(field, words, exact: exact)
         }
 
         if text.hasPrefix("*") {
@@ -100,6 +123,26 @@ nonisolated enum RemarkMatcher {
                             tags: tags)
     }
 
+    /// Every field of a transaction, split once.
+    static func tokens(of tx: Transaction) -> RemarkTokens {
+        let base = tokens(of: tx.remark)
+        guard DetailFields.hasFields(who: tx.who, place: tx.place, tags: tx.tags) else {
+            // An older remark: its comma parts count as tags too.
+            var tags = base.tags
+            tags.formUnion(DetailFields.tags(fromRemark: tx.remark).map(DetailFields.key))
+            return RemarkTokens(lowercased: base.lowercased, words: base.words, tags: tags)
+        }
+        let who = splitWords(normalized(tx.who.joined(separator: ", ")))
+        let place = splitWords(normalized(tx.place))
+        let tagWords = splitWords(normalized(tx.tags.joined(separator: ", ")))
+        var tags = base.tags
+        tags.formUnion(tx.tags.map(DetailFields.key))
+        let all = [tx.who.joined(separator: ", "), tx.place, tx.tags.joined(separator: ", "), tx.remark]
+        return RemarkTokens(lowercased: normalized(all.joined(separator: " | ")),
+                            words: who + place + tagWords + base.words,
+                            tags: tags, whoWords: who, placeWords: place)
+    }
+
     // MARK: Matching
 
     static func matches(_ tokens: RemarkTokens, _ term: RemarkTerm) -> Bool {
@@ -111,20 +154,31 @@ nonisolated enum RemarkMatcher {
             return tokens.lowercased.contains(text)
 
         case .words(let termWords, let exact):
-            guard let last = termWords.last, tokens.words.count >= termWords.count else { return false }
-            let leading = termWords.dropLast()
-            for start in 0...(tokens.words.count - termWords.count) {
-                var ok = true
-                for (offset, word) in leading.enumerated() where tokens.words[start + offset] != word {
-                    ok = false
-                    break
-                }
-                guard ok else { continue }
-                let candidate = tokens.words[start + termWords.count - 1]
-                if exact ? candidate == last : candidate.hasPrefix(last) { return true }
-            }
-            return false
+            return matches(words: tokens.words, termWords, exact: exact)
+
+        case .field(.who, let termWords, let exact):
+            return matches(words: tokens.whoWords, termWords, exact: exact)
+
+        case .field(.place, let termWords, let exact):
+            return matches(words: tokens.placeWords, termWords, exact: exact)
         }
+    }
+
+    /// The term's words appear in order; the last one by prefix unless exact.
+    private static func matches(words: [String], _ termWords: [String], exact: Bool) -> Bool {
+        guard let last = termWords.last, words.count >= termWords.count else { return false }
+        let leading = termWords.dropLast()
+        for start in 0...(words.count - termWords.count) {
+            var ok = true
+            for (offset, word) in leading.enumerated() where words[start + offset] != word {
+                ok = false
+                break
+            }
+            guard ok else { continue }
+            let candidate = words[start + termWords.count - 1]
+            if exact ? candidate == last : candidate.hasPrefix(last) { return true }
+        }
+        return false
     }
 
     /// True when the remark matches ANY of the terms.
@@ -135,6 +189,11 @@ nonisolated enum RemarkMatcher {
     static func matches(_ remark: String, anyOf terms: [RemarkTerm]) -> Bool {
         guard !remark.isEmpty, !terms.isEmpty else { return false }
         return matches(tokens(of: remark), anyOf: terms)
+    }
+
+    static func matches(_ tx: Transaction, anyOf terms: [RemarkTerm]) -> Bool {
+        guard !terms.isEmpty else { return false }
+        return matches(tokens(of: tx), anyOf: terms)
     }
 
     // MARK: Hashtags for display
@@ -207,8 +266,9 @@ nonisolated enum RemarkMatcher {
 
 // MARK: - Corpus (bucket editor preview)
 
-/// Every distinct remark with how many transactions use it, tokenized
-/// once, so the bucket editor can preview matches on each keystroke.
+/// Every distinct set of details (Who, Place, Tags, Note) with how many
+/// transactions use it, tokenized once, so the bucket editor can preview
+/// matches on each keystroke.
 nonisolated struct RemarkCorpus: Sendable {
     struct Entry: Sendable {
         let remark: String
@@ -221,21 +281,33 @@ nonisolated struct RemarkCorpus: Sendable {
     /// - Parameter plugCategoryIDs: plugs are skipped. Transfer pairs are
     ///   counted once, by their outflow leg.
     init(transactions: [Transaction], plugCategoryIDs: Set<UUID>) {
-        var counts: [String: (remark: String, count: Int)] = [:]
+        var counts: [String: (remark: String, tokens: RemarkTokens, count: Int)] = [:]
         for tx in transactions {
             if tx.linkedTransactionID != nil {
                 guard case .outflow = tx.type else { continue }
             } else if plugCategoryIDs.contains(tx.categoryID) {
                 continue
             }
-            let trimmed = tx.remark.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            let key = trimmed.lowercased()
-            counts[key, default: (trimmed, 0)].count += 1
+            let display = Self.display(tx)
+            guard !display.isEmpty else { continue }
+            let key = display.lowercased()
+            if counts[key] == nil {
+                counts[key] = (display, RemarkMatcher.tokens(of: tx), 0)
+            }
+            counts[key]?.count += 1
         }
         entries = counts.values
-            .map { Entry(remark: $0.remark, tokens: RemarkMatcher.tokens(of: $0.remark), count: $0.count) }
+            .map { Entry(remark: $0.remark, tokens: $0.tokens, count: $0.count) }
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0.remark < $1.remark }
+    }
+
+    /// "Sam · ION Orchard · #work · Note": every field that has a value.
+    static func display(_ tx: Transaction) -> String {
+        let tags = tx.tags.map { "#" + $0 }.joined(separator: " ")
+        return [DetailFields.text(of: tx.who), tx.place, tags,
+                tx.remark.trimmingCharacters(in: .whitespacesAndNewlines)]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 
     /// Transactions matching a single term.

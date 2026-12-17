@@ -2,67 +2,57 @@
 //  InsightsView+Breakdown.swift
 //  Pocket Ledger
 //
-//  Insights: the trend chart and the breakdown list.
+//  Insights: the breakdown, as ranked bars in one hue. Its dimension
+//  (Category, Account, Group, Bucket, Who, Place, Tag) only changes how this
+//  card groups the page's data.
 //
 
 import SwiftUI
 
 extension InsightsView {
 
-    // MARK: - Trend
-
-    var trendSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Trend")
-                    .font(.headline)
-                Spacer()
-                // This toggle also drives the breakdown and the lookup below.
-                Picker("View", selection: $viewModel.showsSpending) {
-                    Text("Spending").tag(true)
-                    Text("Income").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-            }
-
-            if result.trend.allSatisfy({ $0.amount == 0 }) {
-                Text("No \(viewModel.showsSpending ? "spending" : "income") in the \(viewModel.periodNoun)s shown")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 150)
-            } else {
-                RemarkTrendChart(points: result.trend, currencySymbol: currencySymbol, typical: result.trendTypical,
-                                 tint: flowTint)
-                    .frame(height: 150)
-            }
-
-            if let typical = result.trendTypical, result.trend.contains(where: { $0.amount != 0 }) {
-                Text("Dashed line: your typical \(viewModel.periodNoun), \(typical.formattedCurrency(symbol: currencySymbol)) (average of the earlier \(viewModel.periodNoun)s shown). The lighter bar is still in progress.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+    /// Group mode needs a group; Who, Place and Tag need data in that field
+    /// (whatever the form's field settings say). Buckets are always offered,
+    /// with a way to make the first one.
+    var availableBreakdownModes: [BreakdownMode] {
+        let fields = result.entityFieldsWithData
+        return BreakdownMode.allCases.filter { mode in
+            switch mode {
+            case .group: return !accountStore.accountGroups.isEmpty
+            case .who:   return fields.contains(.who)
+            case .place: return fields.contains(.place)
+            case .tag:   return fields.contains(.tag)
+            default:     return true
             }
         }
-        .insightCard()
     }
 
-    /// Spending is drawn in the Spent colour and income in the Income
-    /// colour, so the trend and breakdown match the bar above them.
-    var flowTint: Color {
+    var breakdownSearchable: Bool {
+        [.who, .place, .tag].contains(viewModel.breakdownMode)
+    }
+
+    var breakdownSearchPrompt: String {
+        switch viewModel.breakdownMode {
+        case .who:   return "Search people and businesses"
+        case .place: return "Search places"
+        default:     return "Search tags"
+        }
+    }
+
+    var breakdownRows: [AnalyticsItem] {
+        let query = breakdownSearch.trimmingCharacters(in: .whitespaces)
+        guard breakdownSearchable, !query.isEmpty else { return result.breakdown }
+        return result.breakdown.filter {
+            $0.itemKey != nil && $0.name.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    /// The Spent or Income colour, matching the control row's view.
+    var breakdownTint: Color {
         viewModel.showsSpending ? .flowSpent : .flowIncome
     }
 
-    // MARK: - Breakdown
-
-    /// Group mode is pointless with no groups defined — everything would
-    /// land in one "Ungrouped" row — so it's hidden until a group exists.
-    var availableBreakdownModes: [BreakdownMode] {
-        BreakdownMode.allCases.filter { mode in
-            mode != .group || !accountStore.accountGroups.isEmpty
-        }
-    }
-
-    var breakdownSection: some View {
+    var breakdownCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(viewModel.showsSpending ? "Spending by" : "Income by")
@@ -77,62 +67,76 @@ extension InsightsView {
                 Spacer()
             }
 
+            if breakdownSearchable {
+                SearchField(prompt: breakdownSearchPrompt, text: $breakdownSearch)
+            }
+
             if result.breakdown.isEmpty {
                 contentUnavailableView
+            } else if breakdownRows.isEmpty {
+                Text("Nothing matches “\(breakdownSearch)” this \(viewModel.periodNoun).")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .padding(.vertical, 12)
             } else {
                 LazyVStack(spacing: 0) {
-                    ForEach(result.breakdown) { item in
-                        if item.id != result.breakdown.first?.id { Divider() }
+                    ForEach(breakdownRows) { item in
+                        if item.id != breakdownRows.first?.id { Divider() }
                         NavigationLink {
-                            drillDown(for: item)
+                            destination(for: item)
                         } label: {
                             BreakdownBarRow(
                                 item: item,
                                 scale: result.breakdownScale,
                                 showsPercentage: result.breakdownShowsPercentages,
                                 currencySymbol: currencySymbol,
-                                barTint: flowTint
+                                barTint: breakdownTint
                             )
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                if !result.breakdownShowsPercentages {
+                    Text(overlapNote)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
         }
         .insightCard()
     }
 
-    /// Every row opens to exactly the transactions that make up its amount.
+    var overlapNote: String {
+        switch viewModel.breakdownMode {
+        case .bucket: return "One transaction can count toward several buckets, so the rows can add up to more than the total."
+        case .who:    return "A transaction with several people counts toward each of them."
+        case .tag:    return "A transaction with several tags counts toward each of them."
+        default:      return "Rows can overlap."
+        }
+    }
+
+    /// Named rows open item detail; catch-all rows open their transactions.
     @ViewBuilder
-    func drillDown(for item: AnalyticsItem) -> some View {
-        switch item.kind {
-        case .category:
-            InsightDrillDownView(title: item.name, subtitle: periodLabel,
-                                 transactions: item.transactions, emoji: item.emoji)
-        case .account:
-            InsightDrillDownView(title: item.name, subtitle: periodLabel,
-                                 transactions: item.transactions,
-                                 account: accountStore.accounts.first(where: { $0.id == item.id }))
-        case .group:
-            InsightDrillDownView(title: item.name, subtitle: periodLabel,
-                                 transactions: item.transactions,
-                                 group: accountStore.accountGroups.first(where: { $0.id == item.id }))
-        case .ungrouped:
-            InsightDrillDownView(title: item.name, subtitle: periodLabel,
-                                 transactions: item.transactions,
-                                 footnote: "Accounts that aren't in any group.")
-        case .bucket:
-            let bucket = transactionStore.remarkBuckets.first(where: { $0.id == item.id })
-            InsightDrillDownView(title: item.name, subtitle: periodLabel,
-                                 transactions: item.transactions,
-                                 footnote: bucket.map { "Terms: \($0.terms.joined(separator: ", ")). One transaction can count toward several buckets." },
-                                 trendTerms: bucket?.terms,
-                                 insights: viewModel)
-        case .unmatched:
-            InsightDrillDownView(title: "Unmatched", subtitle: periodLabel,
-                                 transactions: item.transactions,
-                                 footnote: "Not caught by any bucket.",
-                                 suggestsBucketTerms: true)
+    func destination(for item: AnalyticsItem) -> some View {
+        if let key = item.itemKey {
+            InsightItemDetailView(key: key, title: item.name, emoji: item.emoji, insights: viewModel,
+                                  account: item.kind == .account ? accountStore.accounts.first { $0.id == item.id } : nil,
+                                  group: item.kind == .group ? accountStore.accountGroups.first { $0.id == item.id } : nil)
+        } else {
+            switch item.kind {
+            case .unmatched:
+                InsightDrillDownView(title: "Unmatched", subtitle: periodLabel,
+                                     transactions: item.transactions,
+                                     footnote: "Not caught by any bucket.",
+                                     suggestsBucketTerms: true)
+            case .ungrouped:
+                InsightDrillDownView(title: item.name, subtitle: periodLabel,
+                                     transactions: item.transactions,
+                                     footnote: "Accounts that aren't in any group.")
+            default:
+                InsightDrillDownView(title: item.name, subtitle: periodLabel,
+                                     transactions: item.transactions)
+            }
         }
     }
 
@@ -142,7 +146,7 @@ extension InsightsView {
             ContentUnavailableView {
                 Label("No Buckets Yet", systemImage: "text.magnifyingglass")
             } description: {
-                Text("A bucket gathers remarks under one name, like Coffee for every café you visit.")
+                Text("A bucket gathers transactions under one name, like Coffee for every café you visit.")
             } actions: {
                 NavigationLink("Create a Bucket", destination: ManageBucketsView())
                     .buttonStyle(.bordered)
@@ -158,7 +162,7 @@ extension InsightsView {
             }
         } else {
             ContentUnavailableView {
-                Label("No \(viewModel.showsSpending ? "spending" : "income") this \(viewModel.periodNoun)",
+                Label("No \(viewModel.showsSpending ? "Spending" : "Income") This \(viewModel.periodNoun.capitalized)",
                       systemImage: "tray")
             } description: {
                 Text("Transactions you record show up here, broken down by \(viewModel.breakdownMode.rawValue.lowercased()).")

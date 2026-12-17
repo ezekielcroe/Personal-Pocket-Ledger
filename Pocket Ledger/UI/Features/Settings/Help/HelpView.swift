@@ -68,7 +68,7 @@ struct HelpView: View {
                         ManualRow(
                             icon: "text.alignleft",
                             color: .accentColor,
-                            title: "Categories & Remarks",
+                            title: "Categories & Details",
                             subtitle: "What goes where, and buckets."
                         )
                     }

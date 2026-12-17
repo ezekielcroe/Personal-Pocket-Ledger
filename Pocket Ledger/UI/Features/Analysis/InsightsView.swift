@@ -2,10 +2,14 @@
 //  InsightsView.swift
 //  Pocket Ledger
 //
-//  "Behavioural, not analytical": the page answers "am I on track?" before
-//  anything else — where the period's money went across the Four Pillars,
-//  compared like-for-like with the previous period, and how far the numbers
-//  can be trusted. Every figure opens to the transactions behind it.
+//  Pattern 9, Analytics / Reporting (Analytical). The page leads with what
+//  changed, then explains where the money went, then lets you explore.
+//
+//  Controls that change which data is shown (period, Spending/Income,
+//  filters, saved views) sit in the control row and scope every card.
+//  Controls that change how one card draws the same data (the breakdown
+//  dimension, the trend's flow) sit in that card. Every figure opens to
+//  the transactions behind it.
 //
 
 import SwiftUI
@@ -18,6 +22,13 @@ struct InsightsView: View {
     @State var showingFilterSheet = false
     @State var showingPresetPicker = false
     @State var showingReconcile = false
+    /// "Move to a Goal": the amount the transfer form opens with.
+    @State var goalTransfer: GoalTransfer?
+    /// Where a chart tap leads.
+    @State var openedItem: OpenedItem?
+    @State var openedDay: Date?
+    @State var trendSelection: Date?
+    @State var breakdownSearch = ""
     @AppStorage("currencySymbol") var currencySymbol: String = "$"
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.scenePhase) var scenePhase
@@ -25,14 +36,22 @@ struct InsightsView: View {
 
     var result: InsightsResult { viewModel.result }
 
+    struct GoalTransfer: Identifiable {
+        let id = UUID()
+        let amount: Decimal
+    }
+
+    /// An item detail screen opened from a chart (rows use NavigationLink).
+    struct OpenedItem: Hashable {
+        let key: InsightItemKey
+        let title: String
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    VStack(spacing: 4) {
-                        pickerSection
-                        periodNavigator
-                    }
+                    controlRow
 
                     if isFilterActive {
                         activeViewBanner
@@ -42,31 +61,16 @@ struct InsightsView: View {
                         trustCard
                     }
 
-                    if horizontalSizeClass == .regular {
-                        // Wide screens (iPad, an unfolded iPhone Duo): the
-                        // summary and trend sit beside the breakdown instead
-                        // of stretching across the whole width.
-                        HStack(alignment: .top, spacing: 16) {
-                            VStack(spacing: 16) {
-                                flowsCard
-                                trendSection
-                            }
-                            .frame(maxWidth: .infinity)
-                            VStack(spacing: 16) {
-                                breakdownSection
-                                remarkLookupSection
-                            }
-                            .frame(maxWidth: .infinity)
+                    Group {
+                        if horizontalSizeClass == .regular {
+                            regularLayout
+                        } else {
+                            compactLayout
                         }
-                    } else {
-                        flowsCard
-
-                        trendSection
-
-                        breakdownSection
-
-                        remarkLookupSection
                     }
+                    // Cards keep their last render while a recalculation
+                    // runs; they dim only if it takes noticeably long.
+                    .opacity(viewModel.isStale ? 0.6 : 1)
                 }
                 .padding(.bottom, 32)
             }
@@ -74,6 +78,15 @@ struct InsightsView: View {
             .navigationTitle("Insights")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { filterMenu }
+            }
+            .navigationDestination(item: $openedItem) { item in
+                InsightItemDetailView(key: item.key, title: item.title, insights: viewModel)
+            }
+            .navigationDestination(item: $openedDay) { day in
+                InsightDrillDownView(
+                    title: day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                    subtitle: "Spending",
+                    transactions: result.detail.spending.filter { Calendar.current.isDate($0.date, inSameDayAs: day) })
             }
             .onAppear {
                 if !availableBreakdownModes.contains(viewModel.breakdownMode) {
@@ -83,10 +96,11 @@ struct InsightsView: View {
             }
             .onChange(of: viewModel.timeRange) { _, _ in
                 viewModel.periodOffset = 0   // Reset to current period on range change
+                trendSelection = nil
                 recalculate()
             }
-            .onChange(of: viewModel.periodOffset)        { _, _ in recalculate() }
-            .onChange(of: viewModel.breakdownMode)       { _, _ in recalculate() }
+            .onChange(of: viewModel.periodOffset)        { _, _ in trendSelection = nil; recalculate() }
+            .onChange(of: viewModel.breakdownMode)       { _, _ in breakdownSearch = ""; recalculate() }
             .onChange(of: viewModel.showsSpending)       { _, _ in recalculate() }
             .onChange(of: viewModel.filters)             { _, _ in recalculate() }
             .onChange(of: transactionStore.transactions) { _, _ in recalculate() }
@@ -99,7 +113,6 @@ struct InsightsView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { recalculate() }
             }
-            .onChange(of: viewModel.lookupTerm)          { _, _ in viewModel.refreshLookup() }
             .sheet(isPresented: $showingFilterSheet) {
                 FilterSheet(
                     filters: $viewModel.filters,
@@ -125,20 +138,72 @@ struct InsightsView: View {
                         }
                 }
             }
+            .sheet(item: $goalTransfer) { transfer in
+                AddTransactionView(goalTransferAmount: transfer.amount)
+            }
         }
     }
 
-    // MARK: - Header
+    // MARK: - Layouts
 
-    var pickerSection: some View {
-        Picker("Range", selection: $viewModel.timeRange) {
-            ForEach(TimeRange.allCases, id: \.self) { range in
-                Text(range.rawValue).tag(range)
+    /// Phone: one column, in reading order.
+    @ViewBuilder
+    var compactLayout: some View {
+        whatChangedCard
+        whereItWentCard
+        if result.pace != nil { paceCard }
+        trendCard
+        breakdownCard
+        billsCard
+    }
+
+    /// iPad and an unfolded Duo: what changed and where it went beside the
+    /// pace, trend and calendar; breakdown and bills side by side below.
+    var regularLayout: some View {
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(spacing: 16) {
+                    whatChangedCard
+                    whereItWentCard
+                }
+                .frame(maxWidth: .infinity)
+                VStack(spacing: 16) {
+                    if result.pace != nil { paceCard }
+                    trendCard
+                    heatmapCard
+                }
+                .frame(maxWidth: .infinity)
+            }
+            HStack(alignment: .top, spacing: 0) {
+                breakdownCard.frame(maxWidth: .infinity)
+                billsCard.frame(maxWidth: .infinity)
             }
         }
-        .pickerStyle(.segmented)
+    }
+
+    // MARK: - Control Row
+
+    /// Period, its navigator and Spending/Income. Filters and saved views
+    /// sit in the toolbar. Any change here updates every card.
+    var controlRow: some View {
+        VStack(spacing: 4) {
+            Picker("Range", selection: $viewModel.timeRange) {
+                ForEach(TimeRange.allCases, id: \.self) { range in
+                    Text(range.rawValue).tag(range)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 8)
+
+            periodNavigator
+
+            Picker("View", selection: $viewModel.showsSpending) {
+                Text("Spending").tag(true)
+                Text("Income").tag(false)
+            }
+            .pickerStyle(.segmented)
+        }
         .padding(.horizontal)
-        .padding(.top, 8)
     }
 
     /// The current period with back/forward chevrons. Tap the label to jump
@@ -188,6 +253,7 @@ struct InsightsView: View {
                     .font(.subheadline)
                     .fontWeight(.medium)
                     .foregroundColor(.secondary)
+                    .frame(minHeight: 44)
                     .animation(nil, value: viewModel.timeRange)
             }
         }

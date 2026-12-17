@@ -138,6 +138,9 @@ nonisolated enum BreakdownMode: String, CaseIterable, Identifiable, Hashable, Se
     case account  = "Account"
     case group    = "Group"
     case bucket   = "Bucket"
+    case who      = "Who"
+    case place    = "Place"
+    case tag      = "Tag"
     
     var id: String { rawValue }
 }

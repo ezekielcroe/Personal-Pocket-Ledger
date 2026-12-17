@@ -18,8 +18,13 @@
 //  - Debt paid   transfers into Debt accounts
 //  - Left over   income − spent − saved − debt paid
 //  Transfers are recognised structurally (a linked pair), never by category
-//  name. Reconciliation plugs are left out of every figure and reported
-//  separately under "trust".
+//  name (see FlowClassifier). Reconciliation plugs are left out of every
+//  figure and reported separately under "trust".
+//
+//  The modules each card reads from:
+//  PeriodIndex (one pass over history) → WaterfallBuilder, RatesBuilder,
+//  PaceModel, MoversRanker, ItemDetailBuilder; EntityIndex for Who, Place
+//  and Tag; RecurringDetector for bills; RobustStats underneath.
 //
 
 import Foundation
@@ -44,6 +49,11 @@ nonisolated struct InsightPeriod: Sendable {
     let label: String
     /// The period containing "now"; its figures are still growing.
     let isInProgress: Bool
+}
+
+/// The period size on screen, as plain data for the engine.
+nonisolated enum InsightPeriodKind: Sendable {
+    case week, month, year, allTime
 }
 
 nonisolated struct InsightCategoryInfo: Sendable {
@@ -78,18 +88,22 @@ nonisolated struct InsightsInput: Sendable {
     var buckets: [InsightBucketInfo]
 
     var current: DateInterval
-    /// Like-for-like slice of the previous period when the current one is in
-    /// progress, the whole previous period otherwise, nil for All Time.
-    var comparison: DateInterval?
-    var comparisonIsLikeForLike: Bool
-    /// Oldest first; the last one is the period on screen.
-    var trendPeriods: [InsightPeriod]
+    /// Oldest first, ending with the period on screen. For All Time, the
+    /// recent calendar months the trend shows.
+    var periods: [InsightPeriod]
     var now: Date
+    var periodKind: InsightPeriodKind = .month
+    /// A Goal or Debt account exists, so the waterfall shows the column
+    /// even when it's zero.
+    var showsSaved = false
+    var showsDebt = false
+    /// Periods the trend draws, including the one on screen.
+    var trendCount = 6
 }
 
 // MARK: - Results
 
-nonisolated struct PillarFlows: Sendable {
+nonisolated struct PillarFlows: Sendable, Equatable {
     var income: Decimal = 0
     var spentTypical: Decimal = 0
     var spentOneOff: Decimal = 0
@@ -114,13 +128,6 @@ nonisolated struct PillarDetail: Sendable {
     var debt: [Transaction] = []
 }
 
-nonisolated struct PeriodComparison: Sendable {
-    let interval: DateInterval
-    /// true: "by this point last month"; false: "previous month".
-    let isLikeForLike: Bool
-    let flows: PillarFlows
-}
-
 nonisolated struct TrustSummary: Sendable {
     /// Accounts used this period that haven't been verified in 30+ days
     /// (the red traffic light), sorted by name.
@@ -132,11 +139,13 @@ nonisolated struct TrustSummary: Sendable {
 }
 
 nonisolated enum AnalyticsItemKind: Hashable, Sendable {
-    case category, account, group, bucket
+    case category, account, group, bucket, who, place, tag
     /// Spending on accounts in no group.
     case ungrouped
     /// Spending no bucket caught.
     case unmatched
+    /// Spending with no qualifying Who, Place or Tag.
+    case noValue(EntityField)
 }
 
 nonisolated struct AnalyticsItem: Identifiable, Sendable {
@@ -152,38 +161,66 @@ nonisolated struct AnalyticsItem: Identifiable, Sendable {
     let accountType: AccountType?
     let amount: Decimal
     let transactions: [Transaction]
+    /// For Who, Place and Tag rows: the comparison key of the value.
+    var entityKey: String? = nil
+
+    var count: Int { transactions.count }
+    var average: Decimal { transactions.isEmpty ? 0 : amount / Decimal(transactions.count) }
+
+    /// The key its detail screen opens with; nil for catch-all rows.
+    var itemKey: InsightItemKey? {
+        switch kind {
+        case .category: return .category(id)
+        case .account:  return .account(id)
+        case .group:    return .group(id)
+        case .bucket:   return .bucket(id)
+        case .who:      return entityKey.map { .entity(.who, $0) }
+        case .place:    return entityKey.map { .entity(.place, $0) }
+        case .tag:      return entityKey.map { .entity(.tag, $0) }
+        case .ungrouped, .unmatched, .noValue: return nil
+        }
+    }
 }
 
-nonisolated struct TrendPoint: Identifiable, Sendable {
-    let id = UUID()
+/// One period of the trend: its flows, with and without one-offs.
+nonisolated struct PeriodSummary: Identifiable, Sendable {
     let label: String
-    let amount: Decimal
-    var isInProgress: Bool = false
-}
-
-nonisolated struct RemarkTermStats: Sendable {
-    let total: Decimal
-    let count: Int
-    let average: Decimal
-    let trend: [TrendPoint]
-    let transactions: [Transaction]
-
-    static let empty = RemarkTermStats(total: 0, count: 0, average: 0, trend: [], transactions: [])
+    let interval: DateInterval
+    let isInProgress: Bool
+    let hasHistory: Bool
+    let flows: PillarFlows
+    var id: Date { interval.start }
 }
 
 nonisolated struct InsightsResult: Sendable {
     var flows = PillarFlows()
     var detail = PillarDetail()
-    var comparison: PeriodComparison?
     var breakdown: [AnalyticsItem] = []
-    /// Bar scale: the period total, or the largest row for buckets (which
-    /// overlap, so a shared total would misstate their shares).
+    /// Bar scale: the period total, or the largest row for modes whose rows
+    /// overlap (a shared total would misstate their shares).
     var breakdownScale: Decimal = 0
     var breakdownShowsPercentages = true
-    var trend: [TrendPoint] = []
-    /// Average of the earlier, complete periods in the trend (only those
-    /// after your first transaction); nil when there are fewer than two.
-    var trendTypical: Decimal?
+    /// Which detail fields have any data, for the breakdown modes.
+    var entityFieldsWithData: Set<EntityField> = []
+
+    var waterfall: [WaterfallColumn] = []
+    var rates: [RateRow] = []
+    /// The savings rate's usual range, for the savings sentence.
+    var savingsRange: RobustStats.Typical?
+
+    /// The trend's periods, oldest first, ending with the one on screen.
+    var trend: [PeriodSummary] = []
+    /// Typical value of each flow in earlier complete periods (one-offs
+    /// left out); missing below three periods.
+    var trendTypical: [WaterfallKind: RobustStats.Typical] = [:]
+
+    var pace: PaceResult?
+    var movers: MoversResult?
+    var bills: [RecurringBill] = []
+    var billsMonthlyTotal: Decimal = 0
+    /// Spending per day of the period on screen, for the heatmap.
+    var dailySpending: [Date: Decimal] = [:]
+
     var trust = TrustSummary()
 
     static let empty = InsightsResult()
@@ -193,77 +230,82 @@ nonisolated struct InsightsResult: Sendable {
 
 nonisolated enum InsightsEngine {
 
+    /// Earlier periods the trend's typical band and the rates use.
+    static let baselineLimit = 12
+
     static func compute(_ input: InsightsInput) -> InsightsResult {
-        let byID = index(input.transactions)
-        let current = scan(input, interval: input.current, byID: byID, collect: true)
+        let classifier = FlowClassifier(input)
+        let current = scan(input, classifier: classifier)
+        let entities = EntityIndex(transactions: input.transactions)
 
         var result = InsightsResult()
         result.flows = current.flows
         result.detail = current.detail
+        result.entityFieldsWithData = Set(EntityField.allCases.filter { entities.hasData(for: $0) })
 
-        if let interval = input.comparison {
-            let previous = scan(input, interval: interval, byID: byID, collect: false)
-            result.comparison = PeriodComparison(interval: interval,
-                                                 isLikeForLike: input.comparisonIsLikeForLike,
-                                                 flows: previous.flows)
-        }
-
-        let breakdown = makeBreakdown(current.eligible, input: input)
+        let breakdown = makeBreakdown(current.eligible, input: input, entities: entities)
         result.breakdown = breakdown.items
         result.breakdownScale = breakdown.scale
         result.breakdownShowsPercentages = breakdown.showsPercentages
 
-        // Trend
-        var trend: [TrendPoint] = []
-        var earlierAmounts: [Decimal] = []
-        let firstDate = input.transactions.map { $0.date }.min()
-        for (offset, period) in input.trendPeriods.enumerated() {
-            let flows = scan(input, interval: period.interval, byID: byID, collect: false).flows
-            let amount = input.showsSpending ? flows.spent : flows.income
-            trend.append(TrendPoint(label: period.label, amount: amount, isInProgress: period.isInProgress))
-            let isLast = offset == input.trendPeriods.count - 1
-            if !isLast, !period.isInProgress, let firstDate, period.interval.end > firstDate {
-                earlierAmounts.append(amount)
-            }
+        // One pass over history, shared by the cards below.
+        let index = PeriodIndex(transactions: input.transactions, periods: input.periods, classifier: classifier)
+        let earlier = index.baseline(limit: baselineLimit).map(\.flows)
+
+        result.waterfall = WaterfallBuilder.columns(current.flows, showsSaved: input.showsSaved,
+                                                    showsDebt: input.showsDebt)
+        result.rates = RatesBuilder.rows(current.flows, baseline: earlier,
+                                         showsSaved: input.showsSaved, showsDebt: input.showsDebt)
+        result.savingsRange = RatesBuilder.savingsRange(baseline: earlier)
+
+        result.trend = index.buckets.suffix(input.trendCount).map {
+            PeriodSummary(label: $0.period.label, interval: $0.interval, isInProgress: $0.period.isInProgress,
+                          hasHistory: $0.hasHistory, flows: $0.flows)
         }
-        result.trend = trend
-        if earlierAmounts.count >= 2 {
-            result.trendTypical = earlierAmounts.reduce(0, +) / Decimal(earlierAmounts.count)
+        let typicalFlows = earlier.map(\.excludingOneOffs)
+        for kind in [WaterfallKind.spent, .income, .saved, .debtPaid, .leftOver] {
+            let values = typicalFlows.map { ItemDetailBuilder.value(of: kind, in: $0) }
+            result.trendTypical[kind] = RobustStats.typical(values)
+        }
+
+        if input.periodKind != .allTime, let bucket = index.current {
+            let shareNow = bucket.period.isInProgress && bucket.interval.duration > 0
+                ? input.now.timeIntervalSince(bucket.interval.start) / bucket.interval.duration : nil
+            if let shareNow {
+                result.pace = PaceModel.compute(current: bucket, baseline: index.baseline(limit: baselineLimit),
+                                                shareNow: shareNow, samples: paceSamples(input))
+            }
+            let context = MoversRanker.Context(categories: input.categories, entities: entities,
+                                               shareNow: shareNow,
+                                               baselineLimit: input.periodKind == .week ? 8 : 6)
+            result.movers = MoversRanker.rank(index: index, context: context)
+        }
+
+        let spending = input.transactions.filter {
+            $0.date <= input.now && classifier.roles(of: $0).contains(.spending)
+        }
+        result.bills = RecurringDetector.detect(spending, now: input.now)
+        result.billsMonthlyTotal = RecurringDetector.monthlyTotal(result.bills)
+
+        let calendar = Calendar.current
+        for tx in current.detail.spending {
+            result.dailySpending[calendar.startOfDay(for: tx.date), default: 0] += tx.amount
         }
 
         result.trust = trust(input)
         return result
     }
 
-    /// Totals, count, average and trend for transactions whose remark matches
-    /// any of `terms` (RemarkMatcher syntax), using the same period, filters
-    /// and Spending/Income view as the page — so a bucket's numbers agree
-    /// with its row.
-    static func remarkStats(terms: [String], input: InsightsInput) -> RemarkTermStats {
-        let parsed = RemarkMatcher.parse(terms)
-        guard !parsed.isEmpty else { return .empty }
-        let byID = index(input.transactions)
-
-        func matching(in interval: DateInterval) -> [Transaction] {
-            scan(input, interval: interval, byID: byID, collect: true)
-                .eligible.filter { RemarkMatcher.matches($0.remark, anyOf: parsed) }
+    /// Points across the period for the pace chart: one per day for weeks
+    /// and months, two per month for years.
+    static func paceSamples(_ input: InsightsInput) -> Int {
+        switch input.periodKind {
+        case .week:  return 7
+        case .year:  return 24
+        case .month, .allTime:
+            let days = Calendar.current.dateComponents([.day], from: input.current.start, to: input.current.end).day
+            return max(days ?? 30, 1)
         }
-
-        let current = matching(in: input.current)
-        let total = current.reduce(Decimal(0)) { $0 + $1.amount }
-
-        let trend = input.trendPeriods.map { period -> TrendPoint in
-            let amount = matching(in: period.interval).reduce(Decimal(0)) { $0 + $1.amount }
-            return TrendPoint(label: period.label, amount: amount, isInProgress: period.isInProgress)
-        }
-
-        return RemarkTermStats(
-            total: total,
-            count: current.count,
-            average: current.isEmpty ? 0 : total / Decimal(current.count),
-            trend: trend,
-            transactions: current.sorted { $0.date > $1.date }
-        )
     }
 
     // MARK: - Scan
@@ -275,97 +317,31 @@ nonisolated enum InsightsEngine {
         var eligible: [Transaction] = []
     }
 
-    private static func index(_ transactions: [Transaction]) -> [UUID: Transaction] {
-        Dictionary(transactions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// One pass over history for one period. `collect` also gathers the
-    /// transactions behind each figure (skipped for trend/comparison passes).
-    private static func scan(_ input: InsightsInput, interval: DateInterval,
-                             byID: [UUID: Transaction], collect: Bool) -> Scan {
+    /// The period on screen, with the transactions behind each figure.
+    private static func scan(_ input: InsightsInput, classifier: FlowClassifier) -> Scan {
         var s = Scan()
-        let filters = input.filters
-
-        for tx in input.transactions {
-            guard interval.contains(tx.date) else { continue }
-
-            // Transfers: classify by the inflow (destination) leg only, so a
-            // pair is counted once.
-            if let linkedID = tx.linkedTransactionID {
-                guard case .inflow = tx.type else { continue }
-                guard passes(tx, filters, checkAccount: false) else { continue }
-                let partner = byID[linkedID]
-                if filters.excludedAccountIDs.contains(tx.accountID) { continue }
-                if let partner, filters.excludedAccountIDs.contains(partner.accountID) { continue }
-
-                let destination = input.accountTypes[tx.accountID]
-                let source = partner.flatMap { input.accountTypes[$0.accountID] }
-
-                if isGoal(destination) && !isGoal(source) {
-                    s.flows.savedIn += tx.amount
-                    if collect { s.detail.saving.append(tx) }
-                } else if isGoal(source) && !isGoal(destination) {
-                    s.flows.savedOut += tx.amount
-                    if collect { s.detail.saving.append(tx) }
-                }
-                if isDebt(destination) && !isDebt(source) {
-                    s.flows.debtPaid += tx.amount
-                    if collect { s.detail.debt.append(tx) }
-                }
-                continue
+        for tx in input.transactions where input.current.contains(tx.date) {
+            let roles = classifier.roles(of: tx)
+            guard !roles.isEmpty else { continue }
+            s.flows.add(tx.amount, roles: roles)
+            if !roles.isDisjoint(with: [.savedIn, .savedOut]) { s.detail.saving.append(tx) }
+            if roles.contains(.debtPaid) { s.detail.debt.append(tx) }
+            if roles.contains(.income) {
+                s.detail.income.append(tx)
+                if !input.showsSpending { s.eligible.append(tx) }
             }
-
-            // Plugs never count as income or spending.
-            if input.plugCategoryIDs.contains(tx.categoryID) { continue }
-            guard passes(tx, filters, checkAccount: true) else { continue }
-
-            switch tx.type {
-            case .inflow:
-                s.flows.income += tx.amount
-                if collect {
-                    s.detail.income.append(tx)
-                    if !input.showsSpending { s.eligible.append(tx) }
-                }
-            case .outflow:
-                if tx.isOutlier {
-                    s.flows.spentOneOff += tx.amount
-                    if collect { s.detail.oneOffs.append(tx) }
-                } else {
-                    s.flows.spentTypical += tx.amount
-                }
-                if collect {
-                    s.detail.spending.append(tx)
-                    if input.showsSpending { s.eligible.append(tx) }
-                }
-            case .transfer:
-                break // never stored: transfers are saved as linked legs
+            if roles.contains(.spending) {
+                s.detail.spending.append(tx)
+                if roles.contains(.oneOff) { s.detail.oneOffs.append(tx) }
+                if input.showsSpending { s.eligible.append(tx) }
             }
         }
         return s
     }
 
-    private static func passes(_ tx: Transaction, _ f: InsightFilters, checkAccount: Bool) -> Bool {
-        if f.excludeOutliers && tx.isOutlier { return false }
-        if checkAccount && f.excludedAccountIDs.contains(tx.accountID) { return false }
-        if f.excludedCategoryIDs.contains(tx.categoryID) { return false }
-        if let min = f.minimumAmount, tx.amount < min { return false }
-        if let max = f.maximumAmount, tx.amount > max { return false }
-        return true
-    }
-
-    private static func isGoal(_ type: AccountType?) -> Bool {
-        if case .goal? = type { return true }
-        return false
-    }
-
-    private static func isDebt(_ type: AccountType?) -> Bool {
-        if case .debt? = type { return true }
-        return false
-    }
-
     // MARK: - Breakdown
 
-    private static func makeBreakdown(_ eligible: [Transaction], input: InsightsInput)
+    private static func makeBreakdown(_ eligible: [Transaction], input: InsightsInput, entities: EntityIndex)
         -> (items: [AnalyticsItem], scale: Decimal, showsPercentages: Bool) {
 
         let total = eligible.reduce(Decimal(0)) { $0 + $1.amount }
@@ -422,7 +398,7 @@ nonisolated enum InsightsEngine {
             var byBucket: [UUID: [Transaction]] = [:]
             for tx in eligible {
                 var matchedAny = false
-                let tokens = RemarkMatcher.tokens(of: tx.remark) // once per transaction
+                let tokens = RemarkMatcher.tokens(of: tx) // once per transaction
                 for bucket in input.buckets where RemarkMatcher.matches(tokens, anyOf: bucket.terms) {
                     byBucket[bucket.id, default: []].append(tx)
                     matchedAny = true
@@ -440,6 +416,16 @@ nonisolated enum InsightsEngine {
                                        emoji: "", accountType: nil,
                                        amount: sum(unmatched), transactions: unmatched)
             }
+
+        case .who, .place, .tag:
+            // One transaction can name several people or tags, so these
+            // overlap like buckets.
+            showsPercentages = false
+            let field: EntityField = input.breakdownMode == .who ? .who
+                : input.breakdownMode == .place ? .place : .tag
+            let split = entities.breakdown(eligible, field: field)
+            items = split.items
+            pseudo = split.rest
         }
 
         // Largest first, ties by name; the catch-all row always goes last.

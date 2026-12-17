@@ -2,8 +2,8 @@
 //  InsightsView+Summary.swift
 //  Pocket Ledger
 //
-//  Insights: the trust card, where the money went, and the
-//  comparison with the previous period.
+//  Insights: the trust banner and Where It Went (the waterfall and the
+//  rates beside it).
 //
 
 import SwiftUI
@@ -50,6 +50,7 @@ extension InsightsView {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
+                    .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
             }
@@ -73,183 +74,96 @@ extension InsightsView {
         }
     }
 
-    // MARK: - Where It Went (Four Pillars)
+    // MARK: - Where It Went
 
     var hasGoalAccounts: Bool {
         accountStore.accounts.contains { $0.accountType == .goal && !$0.isArchived }
     }
 
-    var hasDebtAccounts: Bool {
-        accountStore.accounts.contains { $0.accountType == .debt && !$0.isArchived }
-    }
-
-    var flowsCard: some View {
+    var whereItWentCard: some View {
         let flows = result.flows
-        let previous = result.comparison?.flows
-
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Where It Went")
-                    .font(.headline)
-                Spacer()
-                if viewModel.isLoading {
-                    ProgressView().controlSize(.small)
+            Text("Where It Went")
+                .font(.headline)
+
+            ZStack {
+                WaterfallChart(columns: result.waterfall, currencySymbol: currencySymbol) { kind in
+                    openedItem = OpenedItem(key: .flow(kind), title: kind.title)
+                }
+                .opacity(flows.isEmpty ? 0 : 1)
+                // The frame stays in place when there's nothing to draw.
+                if flows.isEmpty {
+                    Text("No transactions in this \(viewModel.periodNoun)")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
                 }
             }
+            .frame(height: 200)
 
-            if flows.isEmpty {
-                Text("No transactions in this period")
-                    .font(.subheadline)
+            if flows.spentOneOff > 0 {
+                Text("Spent includes \(flows.spentOneOff.formattedCurrency(symbol: currencySymbol)) in one-offs.")
+                    .font(.caption)
                     .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-            } else {
-                AllocationBar(flows: flows)
-                    .frame(height: 10)
-                    .accessibilityHidden(true)
+            }
 
-                flowRow(title: "Income", amount: flows.income, color: .moneyIn, amountColor: .moneyIn,
-                        comparison: comparisonLine(current: flows.income, previous: previous?.income, higherIsBetter: true),
-                        transactions: result.detail.income)
-
-                flowRow(title: "Spent", amount: flows.spent, color: FlowColor.spent,
-                        comparison: comparisonLine(current: flows.spent, previous: previous?.spent, higherIsBetter: false),
-                        transactions: result.detail.spending)
-
-                if flows.spentOneOff > 0 {
-                    // One-offs shown, not hidden behind a filter: the
-                    // difference between a bad month and an unusual one.
-                    flowRow(title: "of which one-offs", amount: flows.spentOneOff, color: nil,
-                            detail: "Typical spending: \(flows.spentTypical.formattedCurrency(symbol: currencySymbol))",
-                            transactions: result.detail.oneOffs, isSubRow: true,
-                            footnote: "Transactions flagged as outliers. Flag one-offs when you record them to keep \"typical\" honest.")
+            if flows.leftOver > 0, hasGoalAccounts {
+                Button {
+                    goalTransfer = GoalTransfer(amount: flows.leftOver)
+                } label: {
+                    Label("Move to a Goal", systemImage: "arrow.right.circle")
+                        .font(.subheadline.weight(.semibold))
                 }
+                .buttonStyle(.bordered)
+                .accessibilityHint("Opens a transfer of \(flows.leftOver.formattedCurrency(symbol: currencySymbol)) for you to confirm")
+            }
 
-                if hasGoalAccounts || flows.savedIn > 0 || flows.savedOut > 0 {
-                    flowRow(title: "Saved", amount: flows.savedNet, color: FlowColor.saved,
-                            detail: flows.savedOut > 0
-                                ? "In \(flows.savedIn.formattedCurrency(symbol: currencySymbol)) · Taken out \(flows.savedOut.formattedCurrency(symbol: currencySymbol))"
-                                : nil,
-                            comparison: comparisonLine(current: flows.savedNet, previous: previous?.savedNet, higherIsBetter: true),
-                            transactions: result.detail.saving, totalOverride: flows.savedNet,
-                            footnote: "Transfers into your Goal accounts, minus anything taken out of them.")
-                }
-
-                if hasDebtAccounts || flows.debtPaid > 0 {
-                    flowRow(title: "Debt Paid", amount: flows.debtPaid, color: FlowColor.debtPaid,
-                            comparison: comparisonLine(current: flows.debtPaid, previous: previous?.debtPaid, higherIsBetter: true),
-                            transactions: result.detail.debt,
-                            footnote: "Transfers into your Debt accounts. Every one shrinks a balance toward zero.")
-                }
-
+            if !flows.isEmpty {
                 Divider()
-
-                leftOverRow(flows.leftOver)
+                ratesSection
             }
         }
         .insightCard()
     }
 
+    // MARK: - Rates
+
     @ViewBuilder
-    func flowRow(title: String, amount: Decimal, color: Color?,
-                         amountColor: Color = .primary,
-                         detail: String? = nil,
-                         comparison: ComparisonLine? = nil,
-                         transactions: [Transaction],
-                         totalOverride: Decimal? = nil,
-                         isSubRow: Bool = false,
-                         footnote: String? = nil) -> some View {
-        NavigationLink {
-            InsightDrillDownView(title: isSubRow ? "One-offs" : title,
-                                 subtitle: periodLabel,
-                                 transactions: transactions,
-                                 totalOverride: totalOverride,
-                                 footnote: footnote)
-        } label: {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        // The key to the bar above. Income is the whole bar, so its dot is the money-in green.
-                        Circle().fill(color ?? .clear).frame(width: 8, height: 8)
-                            .accessibilityHidden(true)
-                        Text(title)
-                            .font(isSubRow ? .caption : .subheadline)
-                            .foregroundColor(isSubRow ? .secondary : .primary)
-                    }
-                    if let detail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .padding(.leading, 14)
-                    }
-                    if let comparison {
-                        HStack(spacing: 3) {
-                            Image(systemName: comparison.symbol)
-                            Text(comparison.text)
-                        }
-                        .font(.caption)
-                        .foregroundColor(comparison.color)
-                        .padding(.leading, 14)
-                    }
-                }
-                Spacer()
-                Text(amount.formattedCurrency(symbol: currencySymbol))
-                    .font(isSubRow ? .caption.monospacedDigit() : .subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundColor(isSubRow ? .secondary : amountColor)
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary.opacity(0.6))
-            }
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
-        }
-        .buttonStyle(.plain)
-    }
-
-    func leftOverRow(_ leftOver: Decimal) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(leftOver >= 0 ? "Left Over" : "Overspent")
+    var ratesSection: some View {
+        if result.rates.isEmpty {
+            Text("No income this \(viewModel.periodNoun), so there are no shares of it to show.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Share of Income")
                     .font(.subheadline.weight(.semibold))
-                Text("Income minus spending, saving and debt payments")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                ForEach(result.rates) { row in
+                    RateMeterRow(row: row)
+                }
+                if result.rates.contains(where: { $0.typical != nil }) {
+                    Text("The tick marks your usual share in earlier \(viewModel.periodNoun)s.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                if let sentence = savingsSentence {
+                    Text(sentence)
+                        .font(.subheadline)
+                }
             }
-            Spacer()
-            Text(abs(leftOver).formattedCurrency(symbol: currencySymbol))
-                .font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundColor(leftOver >= 0 ? .primary : .problem)
         }
-        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Comparison
-
-    struct ComparisonLine {
-        let text: String
-        let symbol: String
-        let color: Color
-    }
-
-    /// "↑ $510 by this point last month" while the period is in progress
-    /// (a fair comparison), or "↓ $2,900 previous month" for past periods.
-    func comparisonLine(current: Decimal, previous: Decimal?, higherIsBetter: Bool) -> ComparisonLine? {
-        // Nothing last time means there's nothing to compare against;
-        // "↑ $0.00 last month" says nothing useful.
-        guard let comparison = result.comparison, let previous, previous != 0 else { return nil }
-
-        let noun = viewModel.periodNoun
-        let phrase = comparison.isLikeForLike ? "by this point last \(noun)" : "previous \(noun)"
-        let text = "\(previous.formattedCurrency(symbol: currencySymbol)) \(phrase)"
-
-        if current == previous {
-            return ComparisonLine(text: text, symbol: "equal", color: .secondary)
-        }
-        // Direction is shown by the arrow; spending more than last month
-        // isn't an error, so the line stays neutral.
-        let isUp = current > previous
-        return ComparisonLine(text: text,
-                              symbol: isUp ? "arrow.up" : "arrow.down",
-                              color: .secondary)
+    /// "You saved 18% of income, above your usual 10–14%." Only when the
+    /// rate leaves its usual range.
+    var savingsSentence: String? {
+        guard let range = result.savingsRange,
+              let saved = result.rates.first(where: { $0.kind == .saved }) else { return nil }
+        let rate = saved.rate
+        guard rate < range.lower || rate > range.upper else { return nil }
+        func pct(_ value: Double) -> Int { Int((value * 100).rounded()) }
+        let direction = rate > range.upper ? "above" : "below"
+        let usual = pct(range.lower) == pct(range.upper)
+            ? "\(pct(range.lower))%" : "\(pct(range.lower))–\(pct(range.upper))%"
+        return "You saved \(pct(rate))% of income, \(direction) your usual \(usual)."
     }
 }

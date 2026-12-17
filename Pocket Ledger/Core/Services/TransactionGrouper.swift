@@ -137,11 +137,15 @@ nonisolated enum TransactionGrouper {
         return order.map { Group(period: $0, transactions: members[$0] ?? []) }
     }
 
-    /// The remark, category name, account name or amount contains the
-    /// (lowercased) query, or the query is the amount in whole units.
+    /// Who, Place, Tags, the Note, category name, account name or amount
+    /// contains the (lowercased) query, or the query is the amount in whole
+    /// units.
     static func matches(_ tx: Transaction, query: String,
                         categoryNames: [UUID: String], accountNames: [UUID: String]) -> Bool {
         if tx.remark.lowercased().contains(query) { return true }
+        if tx.who.contains(where: { $0.lowercased().contains(query) }) { return true }
+        if tx.place.lowercased().contains(query) { return true }
+        if tx.tags.contains(where: { $0.lowercased().contains(query) }) { return true }
         if categoryNames[tx.categoryID]?.contains(query) == true { return true }
         if accountNames[tx.accountID]?.contains(query) == true { return true }
         let amount = NSDecimalNumber(decimal: tx.amount).doubleValue

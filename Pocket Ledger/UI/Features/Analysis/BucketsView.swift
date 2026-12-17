@@ -2,112 +2,22 @@
 //  BucketsView.swift
 //  Pocket Ledger
 //
-//  Remark buckets: named umbrellas over free-text remarks.
-//  Contains the management list, the editor, and the shared trend chart
-//  used on the Insights page and in drill-downs.
+//  Buckets: named umbrellas over Who, Place, Tags and Notes.
+//  Contains the management list and the editor.
 //
 
 import SwiftUI
-import Charts
 
-// MARK: - Trend Chart
-
-/// A small bar chart of per-period amounts. Tap a bar to see its exact
-/// amount in a callout; tap elsewhere to dismiss it. The period still in
-/// progress is drawn lighter ("so far"), and an optional dashed line marks
-/// the typical amount of earlier periods.
-struct RemarkTrendChart: View {
-    let points: [TrendPoint]
-    let currencySymbol: String
-    var typical: Decimal? = nil
-    /// The bar colour; Insights passes the Spent or Income colour.
-    var tint: Color = .accentColor
-    @State private var selectedLabel: String?
-
-    var body: some View {
-        Chart {
-            ForEach(points) { point in
-                BarMark(
-                    x: .value("Period", point.label),
-                    y: .value("Amount", NSDecimalNumber(decimal: point.amount).doubleValue)
-                )
-                .foregroundStyle(barColor(for: point))
-                .cornerRadius(3)
-                .accessibilityLabel(point.label)
-                .accessibilityValue(point.amount.formattedCurrency(symbol: currencySymbol)
-                                    + (point.isInProgress ? ", so far" : ""))
-
-                if let selectedLabel, selectedLabel == point.label {
-                    RuleMark(x: .value("Period", selectedLabel))
-                        .foregroundStyle(.clear)
-                        .annotation(
-                            position: .top,
-                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
-                        ) {
-                            VStack(spacing: 2) {
-                                Text(point.isInProgress ? "\(point.label) (so far)" : point.label)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                                Text(point.amount.formattedCurrency(symbol: currencySymbol))
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
-                                    .monospacedDigit()
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color(.secondarySystemBackground))
-                                    .strokeBorder(Color.primary.opacity(0.08))
-                            )
-                        }
-                }
-            }
-
-            if let typical, typical > 0 {
-                RuleMark(y: .value("Typical", NSDecimalNumber(decimal: typical).doubleValue))
-                    .foregroundStyle(Color.secondary.opacity(0.7))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .annotation(position: .top, alignment: .leading) {
-                        Text("Typical")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .accessibilityLabel("Typical")
-                    .accessibilityValue(typical.formattedCurrency(symbol: currencySymbol))
-            }
-        }
-        .chartXSelection(value: $selectedLabel)
-        .chartYAxis {
-            AxisMarks(position: .trailing) { _ in
-                AxisGridLine()
-                AxisValueLabel()
-                    .font(.caption)
-            }
-        }
-        .chartXAxis {
-            AxisMarks { _ in
-                AxisValueLabel()
-                    .font(.caption)
-            }
-        }
-    }
-
-    private func barColor(for point: TrendPoint) -> Color {
-        let base = tint
-        if let selectedLabel, selectedLabel != point.label { return base.opacity(0.35) }
-        return point.isInProgress ? base.opacity(0.55) : base
-    }
-}
 
 // MARK: - Term Syntax Help
 
 /// Shared explanation of bucket term syntax (see RemarkMatcher).
 private let bucketTermSyntaxHelp = """
-star — words starting with "star" (Starbucks, not Mustard)
+star — words starting with "star" in any field (Starbucks, not Mustard)
 "bar" — only the word bar (not Barber)
 joe's coffee — those words, in order
-#work — exactly the tag #work
+#work — exactly the tag work; #date night works too
+who:sam — only in Who; place:ion — only in Place
 *bean — anywhere, even mid-word (Coffeebean)
 """
 
@@ -122,12 +32,12 @@ struct ManageBucketsView: View {
     var body: some View {
         List {
             if transactionStore.remarkBuckets.isEmpty {
-                Section(footer: Text("A bucket groups remarks under one name. \"Coffee\" with the terms starbucks, *bean and #coffee counts every transaction whose remark matches any of them.")) {
+                Section(footer: Text("A bucket groups transactions under one name. \"Coffee\" with the terms starbucks, *bean and #coffee counts every transaction whose Who, Place, Tags or Note matches any of them.")) {
                     Text("No buckets yet")
                         .foregroundColor(.secondary)
                 }
             } else {
-                Section(footer: Text("A transaction counts toward a bucket if its remark matches any of the bucket's terms. One transaction can fall into several buckets. Counts cover all time.")) {
+                Section(footer: Text("A transaction counts toward a bucket if its Who, Place, Tags or Note matches any of the bucket's terms. One transaction can fall into several buckets. Counts cover all time.")) {
                     ForEach(sortedBuckets) { bucket in
                         NavigationLink(destination: EditBucketView(bucket: bucket)) {
                             HStack {
@@ -153,7 +63,7 @@ struct ManageBucketsView: View {
                 }
             }
         }
-        .navigationTitle("Remark Buckets")
+        .navigationTitle("Buckets")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -324,7 +234,7 @@ struct EditBucketView: View {
                         .accessibilityElement(children: .combine)
                     }
                     if matches.count > 8 {
-                        Text("and \(matches.count - 8) more remark\(matches.count - 8 == 1 ? "" : "s")")
+                        Text("and \(matches.count - 8) more")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -332,7 +242,7 @@ struct EditBucketView: View {
             } header: {
                 Text("Preview — \(total) transaction\(total == 1 ? "" : "s"), all time")
             } footer: {
-                Text("Check this list for remarks that don't belong. A term that's too loose can be tightened with quotes (\"bar\") or replaced by a #tag.")
+                Text("Check this list for anything that doesn't belong. A term that's too loose can be tightened with quotes (\"bar\") or replaced by a #tag.")
             }
         }
     }

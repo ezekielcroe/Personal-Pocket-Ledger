@@ -65,9 +65,7 @@ final class InsightsEngineTests: XCTestCase {
             groupNames: [:],
             buckets: [],
             current: month,
-            comparison: nil,
-            comparisonIsLikeForLike: false,
-            trendPeriods: [InsightPeriod(interval: month, label: "Jan", isInProgress: false)],
+            periods: [InsightPeriod(interval: month, label: "Jan", isInProgress: false)],
             now: day(31)
         )
     }

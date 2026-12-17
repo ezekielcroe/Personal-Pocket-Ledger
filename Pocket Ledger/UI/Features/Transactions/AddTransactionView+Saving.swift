@@ -32,7 +32,7 @@ extension AddTransactionView {
     /// e.g. "Saved −$4.50 · Starbucks", or "Saved $50.00 · DBS → Amex".
     func savedSummary() -> String {
         let amount = MathParser.calculate(amountString).formattedCurrency(symbol: currencySymbol)
-        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRemark = enteredPrimaryText
         switch type {
         case .transfer:
             let from = accountName(for: accountID) ?? "?"
@@ -60,10 +60,16 @@ extension AddTransactionView {
 
     // MARK: - Logic
 
+    /// Who, else the Note: what a row or banner names the entry by.
+    var enteredPrimaryText: String {
+        let who = DetailFields.list(from: whoText)
+        return who.isEmpty ? remark.trimmingCharacters(in: .whitespacesAndNewlines) : DetailFields.text(of: who)
+    }
+
     /// A starting name for a new template, so the name field is never
-    /// blank: the remark, else the category, else the type.
+    /// blank: Who or the Note, else the category, else the type.
     var suggestedTemplateName: String {
-        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRemark = enteredPrimaryText
         if !trimmedRemark.isEmpty { return trimmedRemark }
         if type != .transfer, let category = categoryName(for: categoryID) { return category }
         return type.rawValue.capitalized
@@ -80,7 +86,10 @@ extension AddTransactionView {
             categoryID: categoryID,
             isOutlier: isOutlier,
             transferTargetAccountID: type == .transfer ? transferTargetAccountID : nil,
-            remark: remark.trimmingCharacters(in: .whitespacesAndNewlines)
+            remark: remark.trimmingCharacters(in: .whitespacesAndNewlines),
+            who: DetailFields.list(from: whoText),
+            place: DetailFields.clean(placeText),
+            tags: DetailFields.list(from: tagsText)
         )
     }
 
@@ -167,8 +176,8 @@ extension AddTransactionView {
     }
 
     /// Opens whichever required choice is still missing. Once everything is
-    /// chosen, goes straight to the remark (e.g. on the second "Save &"
-    /// entry, where account and category carry over).
+    /// chosen, goes straight to the first detail field (e.g. on the second
+    /// "Save &" entry, where account and category carry over).
     func checkAndPresentNextField(startingFrom step: NavigationStep) {
         switch step {
         case .account:
@@ -192,45 +201,40 @@ extension AddTransactionView {
                 }
                 return
             }
-            focusedField = .remark
-        }
-    }
-
-    func handleAmountSubmit() {
-        focusedField = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            checkAndPresentNextField(startingFrom: .account)
+            focusedField = visibleDetailFields.first
         }
     }
 
     func advanceAfterAccountSelection() {
         guard accountID != nil else { return }
+        accountIsDefault = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             checkAndPresentNextField(startingFrom: .secondary)
         }
     }
 
-    /// After the transfer target is chosen, hand focus to the remark field
-    /// so typing can start immediately. The delay lets the sheet finish
-    /// dismissing before the keyboard comes up.
+    /// After the transfer target is chosen, hand focus to the first empty
+    /// detail field so typing can start immediately. The delay lets the
+    /// sheet finish dismissing before the keyboard comes up.
     func advanceAfterTransferTargetSelection() {
         guard transferTargetAccountID != nil else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            focusedField = .remark
+            focusedField = firstEmptyDetailField
         }
     }
 
-    /// After a category is chosen, hand focus to the remark field so typing
-    /// can start immediately.
+    /// After a category is chosen, hand focus to the first empty detail
+    /// field so typing can start immediately.
     func advanceAfterCategorySelection() {
         guard categoryID != nil else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            focusedField = .remark
+            focusedField = firstEmptyDetailField
         }
     }
 
     /// Saves, confirms with a banner, and resets for the next entry. Account,
-    /// category, type and date carry over; amount, remark and outlier reset.
+    /// category, type and date carry over; amount, details and the one-off
+    /// flag reset.
     func saveAndAddAnother() {
         let summary = savedSummary()
         saveTransaction(shouldDismiss: false)
@@ -239,21 +243,29 @@ extension AddTransactionView {
         amountString = ""
         isOutlier = false
         remark = ""
+        whoText = ""
+        placeText = ""
+        tagsText = ""
         focusedField = .amount
     }
 
     func saveTransaction(shouldDismiss: Bool = true) {
         let amount = MathParser.calculate(amountString)
         let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        let who = DetailFields.list(from: whoText)
+        let place = DetailFields.clean(placeText)
+        let tags = DetailFields.list(from: tagsText)
 
         if type == .transfer {
             guard let fromAcc = accountID, let toAcc = transferTargetAccountID else { return }
             if let existing = editingTransaction, existing.linkedTransactionID != nil {
                 transactionStore.updateTransfer(existing, from: fromAcc, to: toAcc, amount: amount,
-                                                date: date, isOutlier: isOutlier, remark: trimmedRemark)
+                                                date: date, isOutlier: isOutlier, remark: trimmedRemark,
+                                                who: who, place: place, tags: tags)
             } else {
                 transactionStore.addTransfer(from: fromAcc, to: toAcc, amount: amount, date: date,
-                                             isOutlier: isOutlier, remark: trimmedRemark)
+                                             isOutlier: isOutlier, remark: trimmedRemark,
+                                             who: who, place: place, tags: tags)
             }
         } else {
             guard let accountID = accountID, let categoryID = categoryID else { return }
@@ -267,6 +279,9 @@ extension AddTransactionView {
                 updated.date = date
                 updated.isOutlier = isOutlier
                 updated.remark = trimmedRemark
+                updated.who = who
+                updated.place = place
+                updated.tags = tags
                 transactionStore.updateTransaction(updated)
             } else {
                 transactionStore.addTransaction(
@@ -276,7 +291,10 @@ extension AddTransactionView {
                     amount: amount,
                     date: date,
                     isOutlier: isOutlier,
-                    remark: trimmedRemark
+                    remark: trimmedRemark,
+                    who: who,
+                    place: place,
+                    tags: tags
                 )
             }
         }

@@ -48,8 +48,11 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsPage.categories) {
                         Label("Categories", systemImage: "folder")
                     }
+                    NavigationLink(value: SettingsPage.transactionDetails) {
+                        Label("Transaction Details", systemImage: "list.bullet.rectangle")
+                    }
                     NavigationLink(value: SettingsPage.buckets) {
-                        Label("Remark Buckets", systemImage: "text.magnifyingglass")
+                        Label("Buckets", systemImage: "text.magnifyingglass")
                     }
                 }
 
@@ -207,6 +210,7 @@ struct SettingsView: View {
         case .books:      ManageBooksView()
         case .categories: ManageCategoriesView()
         case .buckets:    ManageBucketsView()
+        case .transactionDetails: TransactionDetailsSettingsView()
         case .iCloudSync: CloudSyncSettingsView()
         case .export:     ExportView()
         case .backups:    BackupsView()
@@ -217,7 +221,7 @@ struct SettingsView: View {
     // MARK: - Private Helpers
 
     private var eraseMessage: String {
-        var text = "Every account, group, transaction and template in this book is deleted, along with its reminders, saved views and remark buckets. Categories go back to the defaults. This can't be undone."
+        var text = "Every account, group, transaction and template in this book is deleted, along with its reminders, saved views and buckets. Categories go back to the defaults. This can't be undone."
         if cloudSync.isEnabled {
             text += " With iCloud Sync on, the book is erased on your other devices too."
         }
@@ -268,5 +272,5 @@ struct SettingsView: View {
 
 /// Pages reachable from the More tab.
 enum SettingsPage: Hashable {
-    case books, categories, buckets, iCloudSync, export, backups, userGuide
+    case books, categories, transactionDetails, buckets, iCloudSync, export, backups, userGuide
 }
