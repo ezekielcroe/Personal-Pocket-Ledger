@@ -21,6 +21,8 @@ Pocket Ledger is an offline-first personal finance app for iPhone and iPad (Swif
 
 **Third round (17 December, text only):** the Manifesto and every Help guide were rewritten to be shorter, and each claim was checked against the app. The Help folder went from 1,083 lines to 766. Branch: `deslopify/2026-12-17-help-copy`, from `fix/duo-unfolded-portrait`.
 
+**Fourth round (17 December, Insights only):** a review of the rebuilt Insights tab, after you tried it on your phone. Branch: `deslopify/2026-12-17-insights`, from `5f3f594` (the rebuild). Your points and what changed are under *Insights review* below.
+
 ## How to run and verify
 
 - Open `Pocket Ledger.xcodeproj` in Xcode 27 and run the `Pocket Ledger` scheme.
@@ -32,6 +34,24 @@ Pocket Ledger is an offline-first personal finance app for iPhone and iPad (Swif
   - a deliberately damaged book file is set aside and the user is told (the simulator's data was restored afterwards);
   - second round: the Transactions split view (empty state and detail column placeholder) and the shared search field in the account picker, with the Duo open.
 - **Not checked by hand:** the transaction detail column with real transactions in it, the new delete dialogs, the Erase alert, the app-lock cover, and reminders firing on the last day of short months (the scheduling maths is unit-tested).
+
+## Insights review
+
+Your feedback, and what was done about each point. Decisions you made at the start: story order, paired columns for income and spending, a sentence plus a bar for What Changed, and commits on this branch.
+
+| Your point | What changed |
+|---|---|
+| 1. Charts are cramped; "Typical" collides with bars | Reference lines no longer carry text inside the plot. Their name and figure sit in a key under the chart (`ChartKey`): Pace shows "so far" and "Typical by now"; item detail shows "Typical" and "Same month last year". Every chart leaves headroom above its tallest mark (`chartDomain`). |
+| 2. Tapping a month shouldn't navigate | A tap selects a period and dims the others; tapping it again clears it. The "Show <month>" button and the view model's jump-to-period code are gone. The waterfall still opens a flow's detail screen, because you didn't raise that one. |
+| 3. Spending/Income toggle only affected one chart | The page-wide toggle is gone. The trend is now **Income and Spending**: paired columns per period, with the tapped period's In, Out and Left written under it. The breakdown keeps its own switch in its title ("Spending ⌃ by Category ⌃"), since it's the only card that needs one. |
+| 4. What Changed dots were hard to read | Each row now says it in words, "$294.70 so far · usually $87.97 by now", with a bar and a marker labelled "usual", and a line naming the cause ("Bigger purchases: $36.84 each, usually about $16.77" or "More visits: 14, usually about 9"). New items say "the first time in your recent history". The cause comes from `MoversRanker.driver`, which compares the change in visit count with the change in average spend per visit and names the larger. |
+| 5. Waterfall, rates and pace useful | Kept as they were, apart from the Pace key. |
+| 6. Spending by Day only on wide screens; choose cards | The calendar is on phones too, as an ordinary month grid that stretches to the card. Its shades now scale to the 90th percentile of spending days, so one rent-sized day no longer leaves every other day on the palest shade; the legend says "$360.26 or more". **Edit Cards** (filter menu, or the button at the end of the page) has a switch per card. The order stays fixed. |
+| 7. Flow felt scattered | One order on every width: Where It Went → Pace → What Changed → Income and Spending → Spending by Day → Breakdown → Bills. Wide screens put this period (the first three) beside its history (trend, calendar). The only page-wide controls left are the period and filters. |
+
+Also removed: the per-flow "typical" figures the old trend picker used (`trendTypical`), the strip chart, and the headline sentence builder that What Changed's rows replace. Help › Insights describes the new cards and Edit Cards.
+
+Checked in the iPhone 18 Pro simulator with seeded data: every card on a month, tapping a trend month and clearing it, the calendar shades, the breakdown title, and hiding and showing a card. Not checked by hand: wide-screen layout after the reorder, Week view, and the all-cards-hidden message.
 
 ## Changes made
 
@@ -149,6 +169,7 @@ All eight questions are answered and built.
   - `TransactionListTests`: section grouping, search, net flow, transfers created and edited as a pair;
   - `SyncRecordsTests`: a book with categories of the user's own isn't an "unused starter book".
 - From this session's feature work: `SyncRecordsTests`, `ExportTests`.
+- Insights rebuild: `InsightsModulesTests` and `TransactionDetailsTests`. Fourth round added two: which cause What Changed names (visits or purchase size), and that hidden cards are stored in page order and ignore names a later version might add.
 - Existing: `MathParserTests`, `InsightsEngineTests`, `RemarkMatcherTests`, `EntrySuggestionsTests`.
 
 Not covered by automated tests: the SwiftUI screens themselves, and live CloudKit sync, which needs the iCloud container set up first.
