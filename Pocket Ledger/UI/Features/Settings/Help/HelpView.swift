@@ -20,7 +20,7 @@ struct HelpView: View {
                             Text("Welcome to Pocket Ledger")
                                 .font(.title2)
                                 .fontWeight(.semibold)
-                            Text("Read through this guide to understand the system, then tap Get Started when you're ready.")
+                            Text("Read what you need now; the guide stays in More. Tap Get Started when you're ready.")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }
@@ -36,7 +36,7 @@ struct HelpView: View {
                             icon: "map.fill",
                             color: .accentColor,
                             title: "Getting Started",
-                            subtitle: "Your first 10 minutes with the app."
+                            subtitle: "Set up in ten minutes."
                         )
                     }
                 }
@@ -48,7 +48,7 @@ struct HelpView: View {
                             icon: "sparkles",
                             color: .accentColor,
                             title: "The Philosophy",
-                            subtitle: "Minding your Money."
+                            subtitle: "Why you record by hand."
                         )
                     }
                 }
@@ -59,8 +59,8 @@ struct HelpView: View {
                         ManualRow(
                             icon: "building.columns.fill",
                             color: .accentColor,
-                            title: "The Four Pillars",
-                            subtitle: "Debit, Goal, Limit, and Debt."
+                            title: "Account Types",
+                            subtitle: "Debit, Goal, Limit and Debt."
                         )
                     }
                     
@@ -68,8 +68,8 @@ struct HelpView: View {
                         ManualRow(
                             icon: "text.alignleft",
                             color: .accentColor,
-                            title: "Taxonomy",
-                            subtitle: "Categories, Remarks, and the Orthogonal Strategy."
+                            title: "Categories & Remarks",
+                            subtitle: "What goes where, and buckets."
                         )
                     }
                     
@@ -78,7 +78,7 @@ struct HelpView: View {
                             icon: "chart.bar.fill",
                             color: .accentColor,
                             title: "Insights",
-                            subtitle: "Breakdowns, Buckets, and the Remark Lookup."
+                            subtitle: "Reading the numbers."
                         )
                     }
                     
@@ -87,7 +87,7 @@ struct HelpView: View {
                             icon: "checkmark.seal.fill",
                             color: .accentColor,
                             title: "Reconciliation",
-                            subtitle: "How fresh each balance is, and the plug."
+                            subtitle: "Matching your bank."
                         )
                     }
                 }
@@ -98,8 +98,8 @@ struct HelpView: View {
                         ManualRow(
                             icon: "hand.tap.fill",
                             color: .accentColor,
-                            title: "Interface Ergonomics",
-                            subtitle: "Thumb-first design and gestures."
+                            title: "Interface",
+                            subtitle: "Gestures, calculator and suggestions."
                         )
                     }
                     
@@ -108,7 +108,7 @@ struct HelpView: View {
                             icon: "keyboard.fill",
                             color: .primary,
                             title: "Power User Features",
-                            subtitle: "Templates, reminders & keyboard shortcuts."
+                            subtitle: "Templates, shortcuts and backups."
                         )
                     }
                 }

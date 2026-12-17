@@ -12,52 +12,32 @@ import SwiftUI
 struct PowerUserGuideView: View {
     var body: some View {
         List {
-            Section(header: Text("Templates")) {
+            Section(header: Text("Repeat Transactions")) {
                 GuideDetailRow(icon: "doc.on.doc.fill", color: .accentColor,
-                               title: "What They Are",
-                               description: "A template is a pre-filled transaction form. Create one for anything you record repeatedly: rent, salary, a weekly grocery run, a subscription.")
-                GuideDetailRow(icon: "bell.fill", color: .accentColor,
-                               title: "Scheduled Reminders",
-                               description: "Attach a reminder schedule to a template — daily, weekly on a chosen day, or monthly on a chosen date. At that time, a notification arrives. A monthly reminder on the 29th–31st comes on the last day of shorter months.")
-                GuideDetailRow(icon: "arrow.forward.circle.fill", color: .accentColor,
-                               title: "Open from the Reminder",
-                               description: "Tapping the notification opens Pocket Ledger directly into the pre-filled form for that template. Review it, adjust the amount if needed, and tap Save. Done in seconds.")
-            }
-            
-            Section(header: Text("Duplicate Instead of Retyping")) {
+                               title: "Templates",
+                               description: "A pre-filled form for rent, salary or a subscription. Add a daily, weekly or monthly reminder, and tapping it opens the form ready to save.")
                 GuideDetailRow(icon: "plus.square.on.square", color: .accentColor,
-                               title: "Swipe Right on Any Transaction",
-                               description: "Duplicate opens a new, pre-filled form — same account, category, amount, and remark, with today's date. One tap to save. For a repeat purchase, this is faster than a template.")
+                               title: "Duplicate",
+                               description: "Swipe right on any transaction for a copy dated today. Quicker than a template for a one-time repeat.")
             }
-            
-            Section(header: Text("Keyboard Shortcuts (iPad / Mac)"),
-                    footer: Text("Pocket Ledger supports full navigation with hardware keyboards.")) {
-                HotkeyDisplayRow(keys: ["⌘", "1"], action: "Accounts tab")
-                HotkeyDisplayRow(keys: ["⌘", "2"], action: "Transactions tab")
-                HotkeyDisplayRow(keys: ["⌘", "3"], action: "Templates tab")
-                HotkeyDisplayRow(keys: ["⌘", "4"], action: "Insights tab")
-                HotkeyDisplayRow(keys: ["⌘", "5"], action: "More tab")
-                HotkeyDisplayRow(keys: ["⌘", "T"], action: "New Transaction")
-                HotkeyDisplayRow(keys: ["⌘", "A"], action: "New Account (on the Accounts tab)")
-                HotkeyDisplayRow(keys: ["⌘", "G"], action: "New Account Group")
+
+            Section(header: Text("Keyboard Shortcuts")) {
+                HotkeyDisplayRow(keys: ["⌘", "1–5"], action: "Switch tabs")
+                HotkeyDisplayRow(keys: ["⌘", "T"], action: "Add Transaction")
+                HotkeyDisplayRow(keys: ["⌘", "A"], action: "Add Account (on the Accounts tab)")
+                HotkeyDisplayRow(keys: ["⌘", "G"], action: "Add Group")
             }
-            
-            Section(header: Text("Multiple Books")) {
+
+            Section(header: Text("Books and Backups")) {
                 GuideDetailRow(icon: "books.vertical.fill", color: .primary,
-                               title: "What Books Are For",
-                               description: "A book is a completely isolated set of accounts and transactions. Use multiple books if you want to keep personal finances separate from other finances.")
-                GuideDetailRow(icon: "arrow.2.squarepath", color: .secondary,
-                               title: "Switching Books",
-                               description: "Open Settings and tap the book name at the top. Each book has its own accounts, transactions, categories, and templates.")
-            }
-            
-            Section(header: Text("Backup & Export")) {
+                               title: "Multiple Books",
+                               description: "Each book is a separate set of accounts, transactions and categories, such as personal and business. Switch in More → My Books.")
                 GuideDetailRow(icon: "externaldrive.fill", color: .primary,
-                               title: "JSON Backup",
-                               description: "A full backup of everything — accounts, transactions, templates, and categories. Use this to move your data to a new device or keep a personal archive.")
+                               title: "Backup",
+                               description: "A full copy of a book, for moving to a new device or keeping an archive.")
                 GuideDetailRow(icon: "tablecells.fill", color: .secondary,
                                title: "CSV Export",
-                               description: "A flat spreadsheet export of transactions within a date range. Use this for tax purposes, sharing with an accountant, or importing into another tool.")
+                               description: "Transactions in a date range, as a spreadsheet for taxes or another tool.")
             }
         }
         .navigationTitle("Power User")

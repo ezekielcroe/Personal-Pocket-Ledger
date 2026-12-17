@@ -19,6 +19,8 @@ Pocket Ledger is an offline-first personal finance app for iPhone and iPad (Swif
 
 **Second round (after your answers):** all eight questions are decided and built, the UX recommendations are done, and the remaining cleanup is done. See *Your decisions*, *UX/UI recommendations* and *Remaining cleanup* below.
 
+**Third round (17 December, text only):** the Manifesto and every Help guide were rewritten to be shorter, and each claim was checked against the app. The Help folder went from 1,083 lines to 766. Branch: `deslopify/2026-12-17-help-copy`, from `fix/duo-unfolded-portrait`.
+
 ## How to run and verify
 
 - Open `Pocket Ledger.xcodeproj` in Xcode 27 and run the `Pocket Ledger` scheme.
@@ -75,6 +77,7 @@ Bug fixes (each commit fixes one bug, unless noted):
 | `3dd2c9d` | Limit accounts are labelled as all-time ("Limit Used", "Limit"), not monthly (Q3). |
 | `851b378` | Monthly reminders on the 29th–31st also fire on the last day of shorter months (Q6). |
 | `6afb332` | Insights uses today's date each time it recalculates, and updates when categories, groups or the fiscal start day change. |
+| Third round | Manifesto: "Offline First" replaced with "Your Data, Your Call" (export or opt-in, encrypted iCloud sync; no Pocket Ledger servers) and a new "Mindful, Not Automatic" principle. Every Help guide shortened. Getting Started and Account Types use the same type icons as the Accounts list (new `AccountTypeGuideRow`). Removed the `FlowLayout` the old Taxonomy chips used. Guide titles made plain: "The Four Pillars" is Account Types, "Taxonomy" is Categories & Remarks, "Interface Ergonomics" is Interface. |
 
 ## Bugs found
 
@@ -101,6 +104,12 @@ Bug fixes (each commit fixes one bug, unless noted):
 | Low | A monthly reminder set for the 29th–31st doesn't fire in shorter months. | `NotificationManager` | **Fixed** (Q6) |
 | Low | Template, category and account names aren't trimmed, and a template can be saved with an empty name. | Several forms | **Fixed**: trimmed in the stores; template names required. |
 | Low | ⌘A overrode Select All in text fields. | `PocketLedgerApp` | **Fixed** (Q7) |
+| Low | The Manifesto said data never leaves the device and there are no servers, but iCloud sync exists (opt-in, encrypted). | `ManifestoView` | **Fixed** |
+| Low | Guides sent people to "Settings → Categories", "Settings → Remark Buckets" and "Open Settings"; the tab is called More, and books are under My Books. | Getting Started, Taxonomy, Power User | **Fixed** |
+| Low | The Goal guide described a "Maturity badge" and converting to Debit; the app shows Goal Reached and Unlock as a Debit Account. | Account Types guide | **Fixed** |
+| Low | The swipe guide listed Edit and Archive for transactions; transactions swipe right to Duplicate and left to Delete. Accounts, templates and categories swipe right to Edit. | Interface guide | **Fixed** |
+| Low | The multi-select guide pointed to a "select button"; it's labelled Edit. The Reconciliation guide said plugs are added "automatically"; they're added when you tap Plug the Gap. | Interface, Reconciliation guides | **Fixed** |
+| Low | Getting Started used a target icon for Goal and a yellow warning icon for Debt, unlike the rest of the app. "setitng" typo. | Getting Started | **Fixed** |
 
 Checked and found **not** to be bugs:
 - Edit Account's number formatter keeps two decimal places.
