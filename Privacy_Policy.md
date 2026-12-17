@@ -1,72 +1,29 @@
 # Privacy Policy
 
-**Pocket Ledger**
-Last updated: February 2026
+**Pocket Ledger** · Last updated 17 December 2026
 
----
+Pocket Ledger collects nothing. It has no server, no account, no analytics, no ads and no third-party code. What you enter stays on your device unless you choose to send it somewhere.
 
-## The Short Version
+## What's stored on your device
 
-Pocket Ledger does not collect, transmit, or share any of your data. Everything you enter stays on your device.
+Your accounts, transactions (with their Who, Place, Tags and Notes), categories, templates and settings. The files use iOS file protection, so they're encrypted while your device is locked.
 
----
+## When data leaves your device
 
-## What Data the App Stores
+Only when you turn one of these on or use it:
 
-Pocket Ledger stores the following data locally on your device:
+- **iCloud Sync** (off by default) keeps your books in your own private iCloud database. Record contents use CloudKit's encrypted fields, which only your devices can read; the developer can't see them. Turning sync off stops it, and "Delete Data from iCloud…" removes the copy.
+- **Automatic Backups** (off by default) can save to your iCloud Drive. Those files are protected by your iCloud account and are end-to-end encrypted only if you use Advanced Data Protection. Backups kept on the device stay there.
+- **Export** writes a JSON backup or a CSV file to wherever you pick.
 
-- Account names, types, and balances
-- Transaction records (amounts, dates, categories, tags, notes)
-- Categories, tags, and templates you create
-- App preferences and settings
+## Notifications and Face ID
 
-All data is written to your device's local storage using iOS file protection (`NSFileProtectionComplete`). This means your data is encrypted at rest and inaccessible while your device is locked.
+Template reminders are local notifications, scheduled on the device. The Face ID lock uses Apple's system check; the app never sees your face data.
 
----
+## Children
 
-## What Data Leaves Your Device
+The app collects nothing from anyone, children included.
 
-**None — by default.**
+## Changes and questions
 
-Pocket Ledger has no backend server of its own, and no analytics or crash-reporting SDKs. It does not require an account to use.
-
-Data leaves your device only when **you explicitly turn on or choose** one of these:
-
-- **iCloud Sync** (off by default) — When you switch it on in Settings, your books are stored in your own private iCloud database so they stay in step across your devices. The contents of each record are kept in CloudKit's encrypted fields, which only your devices can read. The developer has no access to this data. Turning sync off stops it; "Delete Data from iCloud" removes it from iCloud.
-- **Automatic Backups** (off by default) — If you turn these on and choose iCloud Drive as the location, backup files are saved to the Pocket Ledger folder in your iCloud Drive. Those files are protected by your iCloud account but are not end-to-end encrypted unless you use Advanced Data Protection. Backups saved "On This Device" never leave it.
-- **JSON Backup** — You can export a backup file to any location you choose (your Files app, iCloud Drive, AirDrop, etc.). This is entirely under your control.
-- **CSV Export** — You can export a report of your transactions to a spreadsheet file. Again, the destination is your choice entirely.
-
-Nothing is sent anywhere unless you turn one of these on or take the action yourself.
-
----
-
-## Notifications
-
-If you create a Template with a scheduled reminder, Pocket Ledger will use iOS local notifications to alert you at the time you set. These notifications are generated entirely on-device. No notification data is sent to any server.
-
-You can disable notifications for Pocket Ledger at any time in your iOS Settings.
-
----
-
-## Third-Party Services
-
-Pocket Ledger uses no third-party services, SDKs, advertising networks, or analytics platforms. There are no trackers of any kind.
-
----
-
-## Children's Privacy
-
-Pocket Ledger does not knowingly collect any information from anyone, including children. As no data leaves the device, the app presents no particular risk in this regard.
-
----
-
-## Changes to This Policy
-
-If this policy changes in a future version, the updated date at the top of this document will reflect that, and a summary of changes will be noted in the release notes.
-
----
-
-## Contact
-
-This is a personal project. If you have questions or concerns about privacy, please open an issue on the [GitHub repository](../../issues).
+If this policy changes, the date above changes with it. For questions, open an issue on the [GitHub repository](https://github.com/ezekielcroe/Personal-Pocket-Ledger/issues).
