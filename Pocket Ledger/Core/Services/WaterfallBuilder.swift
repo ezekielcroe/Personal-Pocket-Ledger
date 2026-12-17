@@ -2,9 +2,9 @@
 //  WaterfallBuilder.swift
 //  Pocket Ledger
 //
-//  Where It Went as a waterfall: income from zero, then each flow as a
-//  floating step down (or up, for money taken out of Goals), ending in
-//  what's left over. Also the rates beside it: each flow as a share of
+//  Where It Went as a waterfall: income from zero, then money taken out of
+//  Goals stacked on top of it (money you had to use this period), then
+//  each outflow as a floating step down, ending in what's left over. Also the rates beside it: each flow as a share of
 //  income, against its median in earlier periods.
 //
 
@@ -36,6 +36,11 @@ nonisolated struct WaterfallColumn: Identifiable, Hashable, Sendable {
 
     /// Left Over below zero.
     var isOverspent: Bool { kind == .leftOver && end < 0 }
+
+    /// Income and Left Over stand on zero. The rest float between two
+    /// levels, so their labels carry a sign to say which way they go.
+    var isFloating: Bool { kind != .income && kind != .leftOver }
+    var stepsUp: Bool { end > start }
 }
 
 nonisolated enum WaterfallBuilder {
@@ -48,13 +53,17 @@ nonisolated enum WaterfallBuilder {
         var level = flows.income
         columns.append(WaterfallColumn(kind: .income, start: 0, end: level))
 
-        columns.append(WaterfallColumn(kind: .spent, start: level, end: level - flows.spent))
-        level -= flows.spent
-
+        // Money taken out of a Goal adds to what there was to use, so it
+        // sits on top of income, before anything goes out. Placed after
+        // Spent it read as another drop.
         if flows.savedOut > 0 {
             columns.append(WaterfallColumn(kind: .fromGoals, start: level, end: level + flows.savedOut))
             level += flows.savedOut
         }
+
+        columns.append(WaterfallColumn(kind: .spent, start: level, end: level - flows.spent))
+        level -= flows.spent
+
         if showsSaved || flows.savedIn > 0 {
             columns.append(WaterfallColumn(kind: .saved, start: level, end: level - flows.savedIn))
             level -= flows.savedIn

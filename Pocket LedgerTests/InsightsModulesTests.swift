@@ -103,10 +103,15 @@ final class InsightsModulesTests: XCTestCase {
         var flows = PillarFlows()
         flows.income = 5000; flows.spentTypical = 3000; flows.savedIn = 1000; flows.savedOut = 200
         let columns = WaterfallBuilder.columns(flows, showsSaved: true, showsDebt: false)
-        XCTAssertEqual(columns.map(\.kind), [.income, .spent, .fromGoals, .saved, .leftOver])
+        XCTAssertEqual(columns.map(\.kind), [.income, .fromGoals, .spent, .saved, .leftOver],
+                       "Money from Goals stacks on income before anything goes out")
         XCTAssertEqual(columns.last?.end, 1200)
-        XCTAssertEqual(columns[2].start, 2000)
-        XCTAssertEqual(columns[2].end, 2200)
+        XCTAssertEqual(columns[1].start, 5000)
+        XCTAssertEqual(columns[1].end, 5200)
+        XCTAssertTrue(columns[1].stepsUp)
+        XCTAssertEqual(columns[2].start, 5200, "Spent starts from income plus what came out of Goals")
+        XCTAssertFalse(columns[2].stepsUp)
+        XCTAssertEqual(columns.map(\.isFloating), [false, true, true, true, false])
 
         flows.spentTypical = 6000
         XCTAssertTrue(WaterfallBuilder.columns(flows, showsSaved: true, showsDebt: false).last!.isOverspent)

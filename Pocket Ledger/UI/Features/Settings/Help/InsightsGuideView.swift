@@ -22,7 +22,7 @@ struct InsightsGuideView: View {
                                description: "Money that went out, one-offs included. A line under the chart says how much were one-offs.")
                 GuideDetailRow(icon: "lock.fill", color: .flowSaved,
                                title: "Saved and From Goals",
-                               description: "Transfers into Goals step down; money taken back out of a Goal steps up.")
+                               description: "Transfers into Goals step down as solid blue. Money taken back out of a Goal sits right after Income as an outlined blue column marked +, since it added to what you had to use. Steps show + or − on their amounts.")
                 GuideDetailRow(icon: "arrow.down.right.circle.fill", color: .flowDebtPaid,
                                title: "Debt Paid",
                                description: "Transfers into Debt accounts. Paying a credit card bill isn't included, because those purchases were already spent.")

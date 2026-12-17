@@ -134,7 +134,10 @@ struct SeriesChartDescriptor: AXChartDescriptorRepresentable {
 // MARK: - Waterfall
 
 /// Where It Went: income from zero, each flow as a floating step, and Left
-/// Over from zero. Tapping a column opens what's behind it.
+/// Over from zero. Floating steps carry a signed label (+ up, − down).
+/// Money from Goals is drawn as an outlined blue column: Goal money, but
+/// coming in, so it can't be mistaken for the solid Saved column.
+/// Tapping a column opens what's behind it.
 struct WaterfallChart: View {
     let columns: [WaterfallColumn]
     let currencySymbol: String
@@ -148,16 +151,16 @@ struct WaterfallChart: View {
                         yStart: .value("From", column.start.double),
                         yEnd: .value("To", column.end.double),
                         width: .fixed(ChartMetrics.maxBarWidth))
-                    .foregroundStyle(column.isOverspent ? Color.problem : column.kind.tint)
+                    .foregroundStyle(fill(for: column))
                     .cornerRadius(ChartMetrics.barCorner)
                     .annotation(position: column.end >= column.start ? .top : .bottom, spacing: 4) {
-                        Text(column.amount.formattedCurrency(symbol: currencySymbol))
+                        Text(label(for: column))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.primary)
                             .fixedSize()
                     }
                     .accessibilityLabel(column.isOverspent ? "Overspent" : column.kind.title)
-                    .accessibilityValue(column.amount.formattedCurrency(symbol: currencySymbol))
+                    .accessibilityValue(accessibilityValue(for: column))
             }
             // A solid zero line, so Left Over below it reads as overspent.
             RuleMark(y: .value("Zero", 0))
@@ -174,7 +177,11 @@ struct WaterfallChart: View {
                                 .labelStyle(.titleAndIcon)
                                 .foregroundStyle(Color.problem)
                         } else {
-                            Text(title)
+                            // Two-word names take two lines, so six
+                            // columns fit a phone without touching.
+                            Text(title.replacingOccurrences(of: " ", with: "\n"))
+                                .multilineTextAlignment(.center)
+                                .fixedSize()
                         }
                     }
                 }
@@ -182,6 +189,9 @@ struct WaterfallChart: View {
             }
         }
         .chartYScale(domain: yDomain)
+        .chartOverlay { proxy in
+            outlines(proxy)
+        }
         .chartXSelection(value: $selection)
         .onChange(of: selection) { _, title in
             guard let title, let kind = WaterfallKind.allCases.first(where: { $0.title == title }) else { return }
@@ -196,6 +206,48 @@ struct WaterfallChart: View {
                 Button("Show \(column.kind.title)") { onSelect(column.kind) }
             }
         }
+    }
+
+    private func fill(for column: WaterfallColumn) -> Color {
+        if column.isOverspent { return .problem }
+        if column.kind == .fromGoals { return column.kind.tint.opacity(0.18) }
+        return column.kind.tint
+    }
+
+    /// "+$500.00" and "−$2,191.74" for steps; plain amounts for the two
+    /// columns that stand on zero.
+    private func label(for column: WaterfallColumn) -> String {
+        let amount = column.amount.formattedCurrency(symbol: currencySymbol)
+        guard column.isFloating, column.amount != 0 else { return amount }
+        return (column.stepsUp ? "+" : "−") + amount
+    }
+
+    private func accessibilityValue(for column: WaterfallColumn) -> String {
+        let amount = column.amount.formattedCurrency(symbol: currencySymbol)
+        guard column.isFloating, column.amount != 0 else { return amount }
+        return column.stepsUp ? "adds \(amount)" : "takes away \(amount)"
+    }
+
+    /// The outline around the From Goals column. Swift Charts bars take a
+    /// fill but no stroke, so it's drawn over the plot at the bar's frame.
+    private func outlines(_ proxy: ChartProxy) -> some View {
+        GeometryReader { geo in
+            if let plot = proxy.plotFrame {
+                let origin = geo[plot].origin
+                ForEach(columns.filter { $0.kind == .fromGoals && $0.amount > 0 }) { column in
+                    if let x = proxy.position(forX: column.kind.title),
+                       let top = proxy.position(forY: max(column.start, column.end).double),
+                       let bottom = proxy.position(forY: min(column.start, column.end).double) {
+                        RoundedRectangle(cornerRadius: ChartMetrics.barCorner)
+                            .strokeBorder(column.kind.tint, lineWidth: 2)
+                            .frame(width: ChartMetrics.maxBarWidth, height: max(bottom - top, 4))
+                            .position(x: origin.x + x, y: origin.y + (top + bottom) / 2)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// Room above the tallest column and below zero for the end labels.
